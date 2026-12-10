@@ -117,7 +117,7 @@ Each part depends only on `core`. Extension and web never import each other.
 ## 8. Open points (to confirm during the P0 spike)
 
 - [x] Snapshot pages are client-rendered (mtop), so fetching HTML from the content script or server does not work; open real tabs and capture with the hook (see `P0-FINDINGS.md`).
-- [x] Where the snapshot tab loop runs: **background service worker** (decided Dec 11, 2026). Queue persisted in `chrome.storage` (worker is killed when idle), one tab at a time, content script/hook only reports the result per entry. Server and offscreen document rejected (see `P0-SPIKE.md` T4). Delay value and captcha behavior still to be measured by hand.
+- [x] Where the snapshot tab loop runs: **background service worker** (decided Dec 11, 2026). Queue persisted in `chrome.storage` (worker is killed when idle), one tab at a time, content script/hook only reports the result per entry. Server and offscreen document rejected (see `P0-SPIKE.md` T4). Tested in real Chrome Dec 11, 2026: random 2–4.5 s delay, no captcha seen on snapshot pages; captcha pauses the loop and the user solves it by hand.
 - [ ] Extension entrypoint match patterns: currently broad `*://*.1688.com/*`; narrow after capturing 3–5 orders and the snapshot page URL.
 - [ ] Hook-captured response formats: order API has a Chinese original and a 1688 machine-translated Vietnamese copy; the parser prefers the Chinese one.
 - [ ] Default prompts live in `server/src/ai/`; user-edited prompts (US-4.5) stored in the DB.
