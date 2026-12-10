@@ -3,10 +3,11 @@
 Follows the roadmap in `PRD.md`. Each phase ends with a concrete, checkable result.
 
 ## P0: Extension spike
-**Goal:** know the real 1688 data before designing anything on top of it.
-- [ ] WXT extension (MV3) on the order detail page; capture the order JSON the page already requests.
+**Goal:** know the real 1688 data before designing anything on top of it. Progress and per-task state: `P0-SPIKE.md`; findings: `P0-FINDINGS.md`.
+- [x] WXT extension (MV3) on the order detail page; capture the order JSON the page already requests (T1, T2 done).
 - [ ] Save raw samples to `apps/server/test/fixtures/raw/` (gitignored); make masked copies in `fixtures/`.
-- [ ] Check what the JSON lacks; if needed, inspect snapshot page structure (sequential, delay, stop on captcha).
+- [x] Check what the JSON lacks: snapshot link is built from the entry ID; snapshot page is client-rendered (needs a real tab). Description is not fetched.
+- [ ] Manual delay/captcha test on a few snapshots; capture a shipped order (tracking number).
 - [ ] Try SEO prompts by hand on 2-3 real products.
 - [ ] Settle the open points in `PROJECT-STRUCTURE.md` §8.
 

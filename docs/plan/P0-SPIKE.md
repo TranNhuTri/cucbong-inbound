@@ -6,6 +6,19 @@ Parent: `PLAN.md`. Purpose: learn the real 1688 data. Throwaway-quality code is 
 **In:** capture order data from a page the user opens, save samples, answer the open questions.
 **Out:** server, DB, parsing, UI, Excel, auto snapshot loop. P0 has no server; the extension only saves files locally.
 
+## Status (Dec 10, 2026)
+| Task | State |
+| --- | --- |
+| T1 skeleton | Done, committed |
+| T2 capture | Done, committed (hook with URL allowlist + success filter; popup download). Needs one re-test in Chrome after rebuild |
+| T3 order response | Mostly done from 1 order capture; missing: shipped order (tracking number), 1-item order, 2nd order. See `P0-FINDINGS.md` |
+| T4 snapshot check | Structure answered (client-rendered, mtop, link built from entry ID). Open: safe delay, captcha, old-snapshot lifetime, loop location. User tests by hand |
+| T5 fixtures | Not started; raw files exist in `fixtures/raw/` (user masks) |
+| T6 SEO prompts | Not started; input is specs only (no description) |
+| T7 findings | `P0-FINDINGS.md` drafted with what is known; finalize after T3/T4/T5 |
+
+Decision: product description is not fetched; only specs/attributes feed the AI. Description quality is a later-phase concern.
+
 ## Who does what
 | Step | Owner |
 | --- | --- |
@@ -35,8 +48,8 @@ Claude never opens 1688.com or reads `fixtures/raw/` (`SECURITY.md`).
 - **Done:** one table in `P0-FINDINGS.md`: field needed by PRD, where it comes from, or "missing".
 
 ### T4. Snapshot check (only if T3 shows missing fields)
-- By hand in DevTools: is the snapshot URL in the order data? Is the page server-rendered? Same-site as the order page?
-- Record what the snapshot adds (images, attributes, description).
+- By hand in DevTools: is the snapshot URL in the order data? Is the page server-rendered? Same-site as the order page? (Answered: URL is built from `orderEntries[].id`; page is client-rendered via mtop.)
+- Record what the snapshot adds (images, attributes). Description is ignored by decision.
 - Decide where the loop will run: content script, background tab, or offscreen document.
 - Measure a safe delay by hand-loading a few snapshots slowly; note any captcha or throttling. Do not script bulk requests.
 - **Done:** answers to the snapshot open points in `PROJECT-STRUCTURE.md` §8.

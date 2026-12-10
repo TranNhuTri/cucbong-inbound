@@ -6,7 +6,7 @@ Cục Bông Inbound is the internal purchasing tool of the Cục Bông shop. It 
 
 ## 1. Principles
 
-1. **Thin extension.** The extension only collects and sends **raw data** (order API JSON response, snapshot HTML) to the server. It never parses.
+1. **Thin extension.** The extension only collects and sends **raw data** (order API JSON response, snapshot API JSON response) to the server. It never parses. The only logic it has is a URL allowlist and a success check on captured responses (`lib/capture-filter.ts`).
 2. **Server is the hub.** It stores raw payloads, parses them, calls AI, builds Excel, holds the AI API key, and serves the web SPA on the same localhost port.
 3. **One contract.** All data types and API schemas live in `packages/core` (Zod). Apps only import from it.
 
@@ -42,11 +42,11 @@ cucbong-inbound/
 ├─ apps/
 │  ├─ extension/            # WXT, Chrome MV3
 │  │  ├─ entrypoints/
-│  │  │  ├─ order-hook.content.ts   # MAIN world: capture order API response
-│  │  │  ├─ order-ui.content.ts     # "Get this order" button, snapshot loop, progress
-│  │  │  ├─ background.ts           # send queue, connection badge
-│  │  │  └─ popup/                  # status, pairing token input
-│  │  └─ lib/               # server client, captcha detection
+│  │  │  ├─ hook.content.ts         # MAIN world: wraps fetch/XHR, captures wanted API responses (P0, done)
+│  │  │  ├─ order.content.ts        # isolated world: keeps entries, answers popup; later "Get this order" button, snapshot loop, progress
+│  │  │  ├─ background.ts           # (planned) send queue, connection badge
+│  │  │  └─ popup/                  # P0: list + download JSON; later status, pairing token input
+│  │  └─ lib/               # messages.ts, capture-filter.ts (P0); later server client, captcha detection
 │  ├─ server/               # Hono on Node
 │  │  ├─ src/
 │  │  │  ├─ routes/         # ingest, orders, products, settings, export
@@ -74,7 +74,7 @@ Each part depends only on `core`. Extension and web never import each other.
 | Part | Does | Does not | Key libraries | Related stories |
 | --- | --- | --- | --- | --- |
 | `packages/core` | Data types, Zod schemas, API contracts | No I/O logic | zod | All |
-| `apps/extension` | Capture order API response, fetch snapshots sequentially, detect captcha, offline send queue, status badge | No parsing, no AI key, never calls 1688 internal APIs itself | wxt | US-1.1, US-4.1, US-6.3 |
+| `apps/extension` | Capture order API response, open snapshot tabs sequentially and capture their responses, detect captcha, offline send queue, status badge | No parsing, no AI key, never calls 1688 internal APIs itself | wxt | US-1.1, US-4.1, US-6.3 |
 | `apps/server` | Receive and store raw, parse, dedupe orders, translate, write SEO, build Excel, serve SPA | No access to 1688 (except downloading product images from the CDN for Excel) | hono, drizzle-orm, @libsql/client, ai, exceljs | US-1.2–1.4, E2, E3, US-4.2–4.6, E5, US-6.1–6.2 |
 | `apps/web` | Order list, preview, SEO review/edit/approve, settings, export button | Never calls AI or 1688 directly | react, vite, @tanstack/react-query, shadcn/ui | US-1.4, US-4.3, E5, E6 |
 
@@ -90,7 +90,7 @@ Each part depends only on `core`. Extension and web never import each other.
 
 1. User opens a 1688 order detail page; the MAIN-world content script captures the order API response the page itself requests (ADR-002).
 2. User clicks "Get this order"; the extension sends the raw JSON to `POST /api/ingest`.
-3. The content script on the order tab fetches each snapshot (交易快照) sequentially with a configurable delay (default 2–3 s), stops on captcha, and sends each raw HTML as soon as it is fetched.
+3. For each order line the extension builds the snapshot link from `orderEntries[].id` and opens it in a real tab, one at a time, with a configurable delay (default 2–3 s). The snapshot page is client-rendered and calls the mtop snapshot API itself; the MAIN-world hook captures that response. Stops on captcha. Each raw response is sent as soon as captured. The server never fetches snapshot HTML (it would be an empty shell).
 4. The server stores raw payloads, parses them into core models, and dedupes by 1688 order ID / product ID.
 5. In the web app the user reviews, runs translation and SEO generation, approves content, and exports Excel.
 
@@ -116,7 +116,9 @@ Each part depends only on `core`. Extension and web never import each other.
 
 ## 8. Open points (to confirm during the P0 spike)
 
-- [ ] Snapshot loop runs in the content script on the order tab. Depends on whether snapshot pages are server-rendered and same-site as the order page; otherwise use a background tab / offscreen document.
-- [ ] Extension entrypoint match patterns for the order detail page URL.
+- [x] Snapshot pages are client-rendered (mtop), so fetching HTML from the content script or server does not work; open real tabs and capture with the hook (see `P0-FINDINGS.md`).
+- [ ] Where the snapshot tab loop runs: background service worker driving tabs (likely) vs. content script. Decide after a manual delay/captcha test.
+- [ ] Extension entrypoint match patterns: currently broad `*://*.1688.com/*`; narrow after capturing 3–5 orders and the snapshot page URL.
+- [ ] Hook-captured response formats: order API has a Chinese original and a 1688 machine-translated Vietnamese copy; the parser prefers the Chinese one.
 - [ ] Default prompts live in `server/src/ai/`; user-edited prompts (US-4.5) stored in the DB.
 - [ ] Keep `apps/web` separate from `apps/server` (proposed: separate; server serves the built SPA).

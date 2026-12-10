@@ -2,7 +2,20 @@
 
 Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extension, translates to Vietnamese, generates Shopee SEO content with AI, and exports a 4-sheet Excel. Single user.
 
-**Status:** scaffold only. Monorepo layout, pnpm workspace, `.gitignore`, security hook are in place; packages are empty stubs (`export {}`), no dependencies installed, no real code. Next: P0 extension spike (capture raw 1688 order JSON). Read before implementing:
+**Status (Dec 10, 2026):** phase **P0 extension spike**, branch `spike/capture-1688-order-json`. Done: monorepo scaffold, security hook, WXT extension (T1) and network capture (T2: MAIN-world hook + allowlist filter + popup that downloads JSON). `apps/server`, `apps/web`, `packages/core` are still empty stubs. Next: user captures more orders and tests snapshot delay/captcha by hand, then fixtures (T5), SEO prompt trial (T6), final `docs/plan/P0-FINDINGS.md` (T7). Task state: `docs/plan/P0-SPIKE.md`.
+
+**What P0 found (details in `docs/plan/P0-FINDINGS.md`):**
+- Data comes from signed mtop APIs, captured by wrapping `fetch`/XHR; we never call them ourselves.
+- Order API exists twice: Chinese original (`com.alibaba.shared.trade.service.mtoporderservice.queryorder`, preferred) and 1688's Vietnamese machine translation.
+- The snapshot link is **built** from `orderEntries[].id` (`trade.1688.com/order/offer_snapshot.htm?order_entry_id=...`), not an API field. The page is client-rendered, so the server cannot fetch it; the extension opens real tabs sequentially and the hook captures `mtopordersnapshotservice.view`.
+- Product description is **not** fetched (decision); the AI writes it from specs/attributes. US-4.6 dropped.
+
+**Working rules for this phase:**
+- Raw captures live in gitignored `apps/server/test/fixtures/raw/` (contain name/phone/address). Never read or print values; only inspect field names/structure when analyzing, and only the user commits masked copies.
+- Hook `.claude/hooks/guard.mjs` runs via `$CLAUDE_PROJECT_DIR`; if it seems inactive, reload hooks (`/hooks`).
+- Commit and push need user approval; commit messages end with the Co-Authored-By line.
+
+Read before implementing:
 - `docs/product/PRD.md`: what to build (user stories, Excel structure, AI rules)
 - `docs/engineering/PROJECT-STRUCTURE.md`: stack, monorepo layout, conventions
 - `docs/engineering/SECURITY.md`: secrets, personal data, 1688 safety (enforced by `.claude/hooks/guard.mjs`)
@@ -10,7 +23,7 @@ Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extensi
 
 ## Key rules
 
-- Extension is thin: sends raw order JSON / snapshot HTML to the server, never parses.
+- Extension is thin: sends raw order JSON / snapshot JSON to the server, never parses (only an allowlist + success check on captured responses).
 - Only `apps/server/src/parsers/1688/` knows 1688 formats.
 - All types and API schemas live in `packages/core` (Zod); apps import only from it.
 - Never store the 1688 password, auto-login, call 1688 internal APIs, or auto-order/pay. Snapshots: sequential with delay, stop on captcha.

@@ -1,6 +1,6 @@
 # PRD – Cục Bông Inbound: 1688 order → Excel automation tool
 
-Dec 10, 2026 · Status: Final v1.2 (data from the order API and snapshot pages) · English translation of 01-PRD.md v1.2
+Dec 10, 2026 · Status: v1.3 (updated after P0 spike findings: snapshot link, no description fetch) · English translation of 01-PRD.md v1.2, since changed here (the Vietnamese source needs the same update)
 
 > Source of truth is the Vietnamese 01-PRD.md. When it changes version, re-export this file. Related: PROJECT-STRUCTURE.md, 02-DECISIONS.md (ADR-001 → ADR-011), 07-GLOSSARY.md.
 
@@ -21,7 +21,7 @@ Phase 1 builds a local tool that fetches paid orders from 1688, translates them 
 **In scope (phase 1)**
 
 - Fetch order info, line items and each product's snapshot link with a desktop Chrome extension, from the order API that the order detail page itself calls.
-- Fetch each product's name, attributes, variants and original description from the order's snapshot page (交易快照).
+- Fetch each product's name, attributes (specs) and variants from the order's snapshot page (交易快照). The original description is **not** fetched: the Vietnamese description is generated from the specs (decision after P0; quality improvements come in later phases).
 - Translate order info into Vietnamese.
 - Generate Shopee SEO content via an AI API.
 - Manually enter the forwarding warehouse shipping cost per order.
@@ -67,12 +67,12 @@ Buying can happen anywhere (1688 web or app). Pulling the order into the tool ha
 | --- | --- | --- | --- |
 | 0. Setup (once) | Run the local web app, install the extension, enter API key, exchange rate, margin multiplier, shop's common info block | Check the extension ↔ web app connection; icon turns green | Computer |
 | 1. Shopping | Browse, add to cart, pay as usual | Nothing | Computer or phone app |
-| 2. Get order | Open the order detail page, click "Get this order", preview, click "Confirm" | Capture the order API response; read order, lines and snapshot links; check totals; fetch each product's snapshot in turn (US-4.1) with a progress bar | Desktop Chrome |
+| 2. Get order | Open the order detail page, click "Get this order", preview, click "Confirm" | Capture the order API response; read order and lines, build each snapshot link from the line's entry ID; check totals; open each product's snapshot page in turn in a real tab (US-4.1) and capture its response, with a progress bar | Desktop Chrome |
 | 3. Process | Check exchange rate, click "Generate SEO content", approve or edit each product | Translate order info; call AI for products without approved content; put products with warnings on top | Computer |
 | 4. Export | Click "Export Excel", or select several orders for a combined export | Create `1688_<orderId>_<date>.xlsx` with 4 sheets | Computer |
 | 5. Goods arrive | Enter shipping cost and weight in the yellow cells; copy sheet 3 content to Shopee | Excel formulas recalculate landed cost | Computer |
 
-**Ordered on the phone app.** App orders still have a snapshot link per product, so fetching works exactly as for web orders; just open the order detail page in desktop Chrome.
+**Ordered on the phone app.** App orders have the same order entries, so the snapshot link is built the same way; just open the order detail page in desktop Chrome.
 
 **Exceptions**
 
@@ -90,7 +90,7 @@ Phase 1 has 6 epics with 23 user stories. Must = required for MVP; Should = do i
 
 | ID | As the shop owner, I want… | Acceptance criteria | Priority |
 | --- | --- | --- | --- |
-| US-1.1 | To pull a paid order into the tool with one action while viewing the 1688 order detail page | Extension reads the response of the order API the page calls itself, never calls internal APIs; captures all order-level, line-level fields and each product's snapshot link; order info done in under 1 minute; never asks for the 1688 password | Must |
+| US-1.1 | To pull a paid order into the tool with one action while viewing the 1688 order detail page | Extension reads the response of the order API the page calls itself, never calls internal APIs; captures all order-level and line-level fields; the snapshot link is built from the line's entry ID (`orderEntries[].id`), it is not a field of the API; order info done in under 1 minute; never asks for the 1688 password | Must |
 | US-1.2 | A fallback input when the automatic way fails (paste page content, or upload 1688's order export file if one exists) | Same result as US-1.1; clearly reports which fields could not be read | Should |
 | US-1.3 | No duplicates when re-fetching an existing order | Identified by 1688 order ID; ask update or skip; updating never overwrites approved SEO content | Must |
 | US-1.4 | To review fetched data before saving | Show order total and total quantity; warn if the sum of lines differs from the order's goods total | Must |
@@ -116,12 +116,12 @@ Phase 1 has 6 epics with 23 user stories. Must = required for MVP; Should = do i
 
 | ID | As the shop owner, I want… | Acceptance criteria | Priority |
 | --- | --- | --- | --- |
-| US-4.1 | The tool to fetch each product's name, attribute table, variants and original description from the order's snapshot page (交易快照), i.e. the exact product version at purchase time | Fetch snapshot links sequentially with configurable delay (default 2–3 s, finalized after spike); on captcha stop, user verifies and clicks Continue; on snapshot error or missing data fall back to the live product page; failed products are flagged and retryable | Must |
+| US-4.1 | The tool to fetch each product's name, attribute table and variants from the order's snapshot page (交易快照), i.e. the exact product version at purchase time. No description is fetched | The snapshot page is rendered by JavaScript (data comes from a signed mtop API), so the extension opens each link in a real tab and the network hook captures the page's own response; it never calls the API itself. Sequential with configurable delay (default 2–3 s, finalized after spike); on captcha stop, user verifies and clicks Continue; on snapshot error or missing data fall back to the live product page; failed products are flagged and retryable | Must |
 | US-4.2 | AI to generate Vietnamese Shopee-SEO product name, description, keywords and variant names | Meets the rules in "AI requirements"; runs a whole 50-product order in one go with a progress bar | Must |
 | US-4.3 | To view, edit, regenerate and approve each product's content | Each product has status Draft / Approved; regenerate never touches approved products; products with warnings shown first | Must |
 | US-4.4 | Previously imported products to reuse approved content | Identified by 1688 product ID; AI not called again unless the user asks | Must |
 | US-4.5 | To customize prompts and keyword sets per category | 3 default prompts (stationery, hair accessories, gifts); editable in Settings | Should |
-| US-4.6 | To read text inside description images (many 1688 shops describe products with images) | Can be toggled; only used when the text description is too short | Should |
+| US-4.6 | ~~To read text inside description images~~ | **Dropped** (P0 decision): the description is not fetched, so there is nothing to read. Revisit in a later phase if generated descriptions are too thin | Dropped |
 | US-4.7 | The extension to save product info whenever I view a product page in Chrome | Only if snapshots often lack data in practice; stored by product ID; must not slow the page | Could |
 
 ### E5. Excel export
@@ -148,8 +148,8 @@ Three entities: Order (1) has many Order lines (n); each Order line points to a 
 | Entity | Fields from 1688 | Manual or computed fields |
 | --- | --- | --- |
 | Order (from order API) | Order ID, order date, payment date, seller name (original + translated), status, goods total, China domestic shipping, discount, total paid (CNY), domestic tracking number | Exchange rate, warehouse shipping cost (VND), weight (kg), notes |
-| Order line (from order API) | 1688 product ID, SKU ID, product link, **snapshot link**, thumbnail, name (original), variant (original), unit price, quantity, line total (CNY) | Translated name and variant, allocated fee, landed cost per unit (VND), suggested price |
-| Product (from snapshot page) | 1688 product ID, original name, original attribute table, original variant list, original description, source (snapshot or live page) | Category, SEO name, SEO description, keywords, Vietnamese variant names, status (Draft / Approved), content creation date |
+| Order line (from order API) | 1688 product ID, SKU ID, product link, entry ID (`orderEntries[].id`, used to build the **snapshot link**), thumbnail, name (original), variant (original), unit price, quantity, line total (CNY) | Translated name and variant, allocated fee, landed cost per unit (VND), suggested price |
+| Product (from snapshot page) | 1688 product ID, original name, original attribute table, original variant list, price tiers, category, snapshot images, source (snapshot or live page). No original description | Category, SEO name, SEO description, keywords, Vietnamese variant names, status (Draft / Approved), content creation date |
 
 ### Excel output structure
 
@@ -176,7 +176,7 @@ Two separate AI tasks: literal translation of order info (cheap, fast), and rewr
 
 |  | Translate order info | Write Shopee SEO content |
 | --- | --- | --- |
-| Input | Seller name, status, product names and variants | Original name, attribute table, variants, original description, category |
+| Input | Seller name, status, product names and variants | Original name, attribute table, variants, category (no original description) |
 | Method | Literal translation, glossary first; whole order in one call | Rewrite using the category prompt, a few products per call |
 | Output | Vietnamese text per field | Fixed JSON: SEO name, description, keywords, Vietnamese variants |
 
@@ -223,9 +223,9 @@ The PRD does not fix a provider. Requirements: provider and model switchable in 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
 | 1688 changes its internal order API or snapshot page structure without notice | Data fetch fails or is incomplete | Keep parsing in one place for quick fixes; test with samples; fallback input (US-1.2); totals mismatch warning (US-1.4) |
-| Captcha when fetching many snapshots in a row | Cannot get original descriptions | Snapshots live in the transaction area, expected to be less protected than product pages (to verify); delay; stop for user verification; fall back to live product page |
-| Snapshot missing fields (attributes, variants, text description) | AI lacks facts | Supplement from live product page; read text in images (US-4.6); if frequent, build US-4.7 |
-| Description is images only | AI lacks facts, generic content | Rely on the attribute table; read text in images (US-4.6) |
+| Captcha when opening many snapshot tabs in a row | Cannot get product specs | Snapshots live in the transaction area, expected to be less protected than product pages (to verify by hand in P0); delay; stop for user verification; fall back to live product page |
+| Snapshot missing fields (attributes, variants) | AI lacks facts | Supplement from live product page; if frequent, build US-4.7 |
+| Generated description is thin because it relies on specs only | Poor, generic SEO content | Accepted for now; improve prompts and add sources in later phases |
 | AI invents specs | Wrong info, customer complaints | Prompt forbids inventing; manual approval required before export |
 
 ## Open questions
@@ -239,11 +239,15 @@ The PRD does not fix a provider. Requirements: provider and model switchable in 
 
 **Technical assumptions to confirm during implementation.** These do not block starting; solve issues as they arise.
 
-- [ ] The order API returns a snapshot link per line item, with product ID and SKU ID.
-- [ ] Snapshot pages are server-rendered (fetching HTML is enough) or need JavaScript to show data.
-- [ ] Snapshots contain the attribute table, variant list and description.
-- [ ] Safe delay when fetching ~50 snapshots in a row.
+- [x] The order API returns product ID and SKU ID per line. It does **not** return a snapshot link: it is built as `https://trade.1688.com/order/offer_snapshot.htm?order_entry_id=<orderEntries[].id>` (`spm` is only tracking).
+- [x] Snapshot pages need JavaScript (client-rendered, redirect to `air.1688.com/app/ctf-page/trade-migration/offer-snapshot.html`, data from `mtop.1688.mtopordersnapshotservice.view`). The server cannot fetch the HTML; use a real tab.
+- [x] Snapshots contain product name, attribute list (`featureAttribute`), variants (`specInfoModel`), price tiers, category, images. The description (`detail`) exists but is intentionally ignored.
+- [ ] Safe delay when opening ~50 snapshots in a row, and captcha behavior (manual test by the user).
 - [ ] How long snapshots of old orders remain accessible.
+- [ ] Domestic tracking number: needs a shipped order sample.
+- [ ] Where the snapshot loop runs: content script, background tab, or offscreen document.
+
+See `docs/plan/P0-FINDINGS.md` for the field map.
 
 ## Roadmap
 
