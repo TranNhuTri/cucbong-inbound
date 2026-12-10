@@ -1,0 +1,18 @@
+node_modules/
+.output/
+dist/
+
+# Secrets and local data
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-journal
+*.sqlite
+
+# Unmasked 1688 samples (contain personal data)
+apps/server/test/fixtures/raw/
+
+# Local Claude settings
+.claude/settings.local.json

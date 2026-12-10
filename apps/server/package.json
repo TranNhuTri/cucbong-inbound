@@ -1,0 +1,5 @@
+{
+  "name": "@cucbong/server",
+  "private": true,
+  "type": "module"
+}

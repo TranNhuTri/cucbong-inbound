@@ -5,6 +5,7 @@ Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extensi
 **Status:** planning only, no code yet. Read before implementing:
 - `docs/PRD.md`: what to build (user stories, Excel structure, AI rules)
 - `docs/PROJECT-STRUCTURE.md`: stack, monorepo layout, conventions
+- `docs/SECURITY.md`: secrets, personal data, 1688 safety (enforced by `.claude/hooks/guard.mjs`)
 
 ## Key rules
 
