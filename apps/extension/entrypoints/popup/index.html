@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cục Bông Inbound</title>
+    <style>
+      body { font: 13px system-ui, sans-serif; width: 480px; margin: 0; padding: 12px; }
+      h1 { font-size: 15px; margin: 0 0 8px; }
+      .bar { display: flex; gap: 8px; margin-bottom: 8px; }
+      button { padding: 6px 10px; cursor: pointer; }
+      #status { color: #666; margin-bottom: 8px; }
+      h2 { font-size: 13px; margin: 12px 0 6px; }
+      #snapshot-status { margin-bottom: 8px; }
+      #snapshot-status.alert { color: #b00020; font-weight: 600; }
+      #list { max-height: 360px; overflow: auto; border: 1px solid #ddd; }
+      .row { display: flex; gap: 8px; padding: 4px 6px; border-bottom: 1px solid #eee; }
+      .row .url { flex: 1; word-break: break-all; }
+      .row .size { white-space: nowrap; color: #666; }
+    </style>
+  </head>
+  <body>
+    <h1>Cục Bông Inbound (spike)</h1>
+    <div class="bar">
+      <button id="refresh">Làm mới</button>
+      <button id="download">Tải tất cả (JSON)</button>
+      <button id="clear">Xoá</button>
+    </div>
+    <div id="status"></div>
+    <div id="list"></div>
+    <h2>Snapshot sản phẩm</h2>
+    <div id="snapshot-status"></div>
+    <div class="bar">
+      <button id="snap-start">Lấy snapshot của đơn này</button>
+      <button id="snap-resume" hidden>Tiếp tục</button>
+      <button id="snap-skip" hidden>Bỏ qua mục này</button>
+      <button id="snap-stop" hidden>Dừng</button>
+    </div>
+    <div class="bar">
+      <button id="snap-download">Tải snapshot (JSON)</button>
+      <button id="snap-clear">Xoá snapshot đã lưu</button>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

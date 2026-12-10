@@ -6,6 +6,19 @@ Parent: `PLAN.md`. Purpose: learn the real 1688 data. Throwaway-quality code is 
 **In:** capture order data from a page the user opens, save samples, answer the open questions.
 **Out:** server, DB, parsing, UI, Excel, auto snapshot loop. P0 has no server; the extension only saves files locally.
 
+## Status (Dec 11, 2026)
+| Task | State |
+| --- | --- |
+| T1 skeleton | Done, committed |
+| T2 capture | Done, committed (hook with URL allowlist + success filter; popup download). Needs one re-test in Chrome after rebuild |
+| T3 order response | Field map done from 1 order + 1 snapshot (`P0-FINDINGS.md` §3b). Skipped for now: 1-item order, 2nd order, multi-parcel order, category names |
+| T4 snapshot check | **Done, tested in Chrome (Dec 11).** Loop built in the background worker (random 2–4.5 s delay, captcha pause); manual test steps passed. Remaining small points listed in T4 summary |
+| T5 fixtures | Done: whitelist mock script, `order-1.json` + `snapshot-1.json` generated and reviewed clean |
+| T6 SEO prompts | **Dropped from P0** (Dec 11, 2026): prompt tuning belongs to M2 (SEO content), where it is tested in the real app |
+| T7 findings | Done, waiting for user review: `P0-FINDINGS.md` finalized (exit criteria check + M1 handoff added) |
+
+Decision: product description is not fetched; only specs/attributes feed the AI. Description quality is a later-phase concern.
+
 ## Who does what
 | Step | Owner |
 | --- | --- |
@@ -35,22 +48,30 @@ Claude never opens 1688.com or reads `fixtures/raw/` (`SECURITY.md`).
 - **Done:** one table in `P0-FINDINGS.md`: field needed by PRD, where it comes from, or "missing".
 
 ### T4. Snapshot check (only if T3 shows missing fields)
-- By hand in DevTools: is the snapshot URL in the order data? Is the page server-rendered? Same-site as the order page?
-- Record what the snapshot adds (images, attributes, description).
-- Decide where the loop will run: content script, background tab, or offscreen document.
+**Summary (Dec 11, 2026):**
+- Known: snapshot page is client-rendered, data comes from signed mtop `view`; link built from `orderEntries[].id`.
+- Decided: loop runs in the **background service worker**. It owns a queue persisted in `chrome.storage` (the worker is killed after ~30 s idle, so each step reads state, does one entry, writes state), opens one tab at a time (`active: false`), closes it after capture. The content script/hook only reports `{entryId, ok | captcha}` to the worker. Rejected: content script (no `chrome.tabs`, dies on navigation), offscreen document (no tabs API, iframe likely blocked), server (signed API, no login session, would mean calling 1688 internals).
+- Captcha: stop the queue, mark `blocked`, bring the tab to front for the user, then a "Continue" button.
+- Built (Dec 11, 2026): `entrypoints/background.ts` + `lib/snapshot-{config,targets,queue,runner,storage}.ts` + `lib/captcha-detector.ts`; popup section "Snapshot sản phẩm". Random delay 2–4.5 s, one tab per distinct `sourceId`, 30 s capture timeout. By hand, no captcha seen on snapshot pages. Captcha (slider popup) is **detected, never solved**: loop pauses, tab is brought to front, user drags the slider, the captured response resumes the loop automatically. Captcha selectors in `captcha-detector.ts` are guesses; the 30 s timeout is the safety net. Needs a real-Chrome test.
+- Tested (Dec 11, 2026): user ran the loop in real Chrome, all manual steps passed (background tabs capture fine, start/stop/skip/resume work, one tab per distinct `sourceId`). Snapshot pages did not trigger a captcha, so the captcha selectors are still unverified against a real popup.
+- Still open (non-blocking): old-snapshot lifetime (try an old order); real captcha selectors if one ever appears (the 30 s timeout covers it meanwhile); queue does not survive a browser restart by design (state is cleared per run).
+
+- By hand in DevTools: is the snapshot URL in the order data? Is the page server-rendered? Same-site as the order page? (Answered: URL is built from `orderEntries[].id`; page is client-rendered via mtop.)
+- Record what the snapshot adds (images, attributes). Description is ignored by decision.
+- ~~Decide where the loop will run~~ → background service worker (see summary above).
 - Measure a safe delay by hand-loading a few snapshots slowly; note any captcha or throttling. Do not script bulk requests.
 - **Done:** answers to the snapshot open points in `PROJECT-STRUCTURE.md` §8.
 
 ### T5. Fixtures
 - Raw samples go to `apps/server/test/fixtures/raw/` (gitignored).
-- User masks personal fields into `apps/server/test/fixtures/` (e.g. `order-multi-variant.json`).
-- Claude reviews masked files for leftover personal data before commit.
-- **Done:** at least 3 masked order fixtures (and snapshot HTML if needed), committed.
+- User runs `node scripts/mask-fixture.mjs <raw file> apps/server/test/fixtures/<name>.json` (e.g. `order-multi-variant.json`). The script keeps only the Chinese order API and snapshot `view`, uses a **whitelist**: every value becomes a fake of the same shape (digit ids keep their length, timestamps stay timestamps, CJK stays CJK, URLs become `example.invalid`), same original gives the same fake, and only booleans, small numbers, prices and the enum values in `KEEP_KEYS` stay real. It strips URL query strings, refuses to write if a phone/email-like string remains, and prints key paths only (never values).
+- Fix the script (not the output by hand) when the report shows something; rerun until the report is clean.
+- Claude reviews the mock files for leftovers before commit. Reviewed Dec 11: `order-1.json` and `snapshot-1.json` clean.
+- Decision (Dec 11): fixtures keep structure and formats only; AI quality is tested by hand in M2.
+- **Done:** 1 order + 1 snapshot fixture committed; add more when a parser test needs a new shape.
 
-### T6. SEO prompt trial
-- Take 2-3 products from the fixtures, try prompts in any AI chat: Vietnamese title, description, keywords per PRD AI rules.
-- Save prompt drafts in `docs/plan/P0-FINDINGS.md`; they seed `apps/server/src/ai/`.
-- **Done:** one prompt version the user judges acceptable.
+### T6. SEO prompt trial: dropped
+Decision (Dec 11, 2026): SEO prompts are designed and tuned in M2, when the AI layer exists and can be tried on real fixtures end to end. P0 only has to prove the data is there (specs/attributes/variants/category are in the fixtures).
 
 ### T7. Findings and decisions
 - Write `docs/plan/P0-FINDINGS.md`: field map, snapshot verdict, delay, entrypoint patterns, prompts, risks.
@@ -58,13 +79,12 @@ Claude never opens 1688.com or reads `fixtures/raw/` (`SECURITY.md`).
 - **Done:** user reviews and approves; M1 can start.
 
 ## Order
-T1 → T2 → T3 → (T4 if needed) → T5 → T6 → T7. T6 can run in parallel after T5.
+T1 → T2 → T3 → T4 → T5 → T7 (T6 dropped, see above).
 
 ## Exit criteria
-- Masked fixtures committed.
+- Mock fixtures committed.
 - Every PRD field is mapped to JSON, snapshot, or marked missing.
 - Snapshot strategy decided (or confirmed unnecessary).
-- Default SEO prompt drafted.
 
 ## Risks
 | Risk | Mitigation |

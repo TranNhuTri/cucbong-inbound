@@ -16,3 +16,6 @@ apps/server/test/fixtures/raw/
 
 # Local Claude settings
 .claude/settings.local.json
+
+# WXT generated types
+.wxt/
