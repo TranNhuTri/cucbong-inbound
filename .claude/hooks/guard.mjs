@@ -1,4 +1,4 @@
-// PreToolUse guard: blocks actions that violate docs/SECURITY.md.
+// PreToolUse guard: blocks actions that violate docs/engineering/SECURITY.md.
 // Exit code 2 = block, stderr is shown to Claude.
 let raw = "";
 process.stdin.on("data", (c) => (raw += c));
@@ -11,7 +11,7 @@ process.stdin.on("end", () => {
   }
   const { tool_name: tool, tool_input: ti = {} } = input;
   const block = (msg) => {
-    console.error(`Blocked by security guard: ${msg} (see docs/SECURITY.md)`);
+    console.error(`Blocked by security guard: ${msg} (see docs/engineering/SECURITY.md)`);
     process.exit(2);
   };
 

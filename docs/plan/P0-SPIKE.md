@@ -1,0 +1,75 @@
+# P0 detail: Extension spike
+
+Parent: `PLAN.md`. Purpose: learn the real 1688 data. Throwaway-quality code is fine, but findings must be written down.
+
+## Scope
+**In:** capture order data from a page the user opens, save samples, answer the open questions.
+**Out:** server, DB, parsing, UI, Excel, auto snapshot loop. P0 has no server; the extension only saves files locally.
+
+## Who does what
+| Step | Owner |
+| --- | --- |
+| Build extension, write notes template | Claude |
+| Open 1688, browse paid orders, load extension, click capture | User |
+| Mask samples (names, addresses, phones) | User, then Claude checks the masked copy |
+| Analyze masked samples, write findings | Claude |
+
+Claude never opens 1688.com or reads `fixtures/raw/` (`SECURITY.md`).
+
+## Tasks
+
+### T1. Extension skeleton
+- WXT + TypeScript in `apps/extension`, MV3, `host_permissions` for 1688 only.
+- Match patterns: start broad on the order detail URL, narrow after T3.
+- **Done:** extension loads in Chrome via "Load unpacked" and logs on an order page.
+
+### T2. Capture network responses
+- Inject a page-context script that wraps `fetch` and `XMLHttpRequest`; it only observes responses the page already makes (no extra requests).
+- Keep every JSON response in memory: URL, status, body, timestamp.
+- Popup: list captured entries (URL, size) with a **Download all as JSON** button.
+- **Done:** on one order detail page, the downloaded file contains the response that holds the product lines.
+
+### T3. Identify the order response
+- User captures 3-5 paid orders (different: single item, many items, multiple variants, with shipping).
+- Find which URL carries items, variants, unit price, quantity, totals, shipping, tracking number, seller.
+- **Done:** one table in `P0-FINDINGS.md`: field needed by PRD, where it comes from, or "missing".
+
+### T4. Snapshot check (only if T3 shows missing fields)
+- By hand in DevTools: is the snapshot URL in the order data? Is the page server-rendered? Same-site as the order page?
+- Record what the snapshot adds (images, attributes, description).
+- Decide where the loop will run: content script, background tab, or offscreen document.
+- Measure a safe delay by hand-loading a few snapshots slowly; note any captcha or throttling. Do not script bulk requests.
+- **Done:** answers to the snapshot open points in `PROJECT-STRUCTURE.md` §8.
+
+### T5. Fixtures
+- Raw samples go to `apps/server/test/fixtures/raw/` (gitignored).
+- User masks personal fields into `apps/server/test/fixtures/` (e.g. `order-multi-variant.json`).
+- Claude reviews masked files for leftover personal data before commit.
+- **Done:** at least 3 masked order fixtures (and snapshot HTML if needed), committed.
+
+### T6. SEO prompt trial
+- Take 2-3 products from the fixtures, try prompts in any AI chat: Vietnamese title, description, keywords per PRD AI rules.
+- Save prompt drafts in `docs/plan/P0-FINDINGS.md`; they seed `apps/server/src/ai/`.
+- **Done:** one prompt version the user judges acceptable.
+
+### T7. Findings and decisions
+- Write `docs/plan/P0-FINDINGS.md`: field map, snapshot verdict, delay, entrypoint patterns, prompts, risks.
+- Update `PROJECT-STRUCTURE.md` §8 and `PLAN.md` M1 if findings change scope.
+- **Done:** user reviews and approves; M1 can start.
+
+## Order
+T1 → T2 → T3 → (T4 if needed) → T5 → T6 → T7. T6 can run in parallel after T5.
+
+## Exit criteria
+- Masked fixtures committed.
+- Every PRD field is mapped to JSON, snapshot, or marked missing.
+- Snapshot strategy decided (or confirmed unnecessary).
+- Default SEO prompt drafted.
+
+## Risks
+| Risk | Mitigation |
+| --- | --- |
+| Order data is rendered into HTML, not JSON | Fall back to reading the DOM in the extension; record it in findings |
+| Responses are encrypted or signed | Observe only; never call 1688 APIs ourselves |
+| Captcha or throttling during manual tests | Stop, wait, slow down; keep the account safe |
+| Samples leak personal data | Raw stays gitignored; Claude checks masked copies before commit |

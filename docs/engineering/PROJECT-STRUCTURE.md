@@ -62,7 +62,7 @@ cucbong-inbound/
 │        ├─ components/
 │        └─ api/            # server client (TanStack Query)
 ├─ data/                    # app.db (SQLite), gitignored
-├─ docs/                    # PRD.md, PROJECT-STRUCTURE.md, decisions (optional copy)
+├─ docs/                    # product/, engineering/, plan/ (see docs/README.md)
 ├─ package.json             # root scripts: dev, start, test, build
 └─ pnpm-workspace.yaml
 ```
