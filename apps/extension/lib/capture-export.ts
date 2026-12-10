@@ -9,8 +9,8 @@ export function buildCapturePayload(capture: EntriesResponse, now = new Date()) 
   };
 }
 
-export function captureFileName(now = new Date()): string {
-  return `1688-capture-${now.toISOString().replace(/[:.]/g, "-")}.json`;
+export function captureFileName(now = new Date(), prefix = "1688-capture"): string {
+  return `${prefix}-${now.toISOString().replace(/[:.]/g, "-")}.json`;
 }
 
 export function entrySizeKb(entry: CapturedEntry): string {

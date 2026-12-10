@@ -43,10 +43,10 @@ cucbong-inbound/
 │  ├─ extension/            # WXT, Chrome MV3
 │  │  ├─ entrypoints/
 │  │  │  ├─ hook.content.ts         # MAIN world: wraps fetch/XHR, captures wanted API responses (P0, done)
-│  │  │  ├─ order.content.ts        # isolated world: keeps entries, answers popup; later "Get this order" button, snapshot loop, progress
+│  │  │  ├─ order.content.ts        # isolated world: keeps entries, answers popup; later "Get this order" button, progress (the snapshot loop itself lives in the background worker)
 │  │  │  ├─ background.ts           # (planned) send queue, connection badge
 │  │  │  └─ popup/                  # P0: list + download JSON; later status, pairing token input
-│  │  └─ lib/               # messages.ts, capture-filter.ts, network-observer.ts, capture-store.ts, capture-export.ts (P0); later server client, captcha detection
+│  │  └─ lib/               # messages.ts, capture-filter.ts, network-observer.ts, capture-store.ts, capture-export.ts, snapshot-{config,targets,queue,runner,storage}.ts, captcha-detector.ts (P0); later server client
 │  ├─ server/               # Hono on Node
 │  │  ├─ src/
 │  │  │  ├─ routes/         # ingest, orders, products, settings, export
@@ -117,7 +117,7 @@ Each part depends only on `core`. Extension and web never import each other.
 ## 8. Open points (to confirm during the P0 spike)
 
 - [x] Snapshot pages are client-rendered (mtop), so fetching HTML from the content script or server does not work; open real tabs and capture with the hook (see `P0-FINDINGS.md`).
-- [ ] Where the snapshot tab loop runs: background service worker driving tabs (likely) vs. content script. Decide after a manual delay/captcha test.
+- [x] Where the snapshot tab loop runs: **background service worker** (decided Dec 11, 2026). Queue persisted in `chrome.storage` (worker is killed when idle), one tab at a time, content script/hook only reports the result per entry. Server and offscreen document rejected (see `P0-SPIKE.md` T4). Delay value and captcha behavior still to be measured by hand.
 - [ ] Extension entrypoint match patterns: currently broad `*://*.1688.com/*`; narrow after capturing 3–5 orders and the snapshot page URL.
 - [ ] Hook-captured response formats: order API has a Chinese original and a 1688 machine-translated Vietnamese copy; the parser prefers the Chinese one.
 - [ ] Default prompts live in `server/src/ai/`; user-edited prompts (US-4.5) stored in the DB.

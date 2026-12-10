@@ -6,13 +6,15 @@ Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extensi
 
 **What P0 found (details in `docs/plan/P0-FINDINGS.md`):**
 - Data comes from signed mtop APIs, captured by wrapping `fetch`/XHR; we never call them ourselves.
-- Order API exists twice: Chinese original (`com.alibaba.shared.trade.service.mtoporderservice.queryorder`, preferred) and 1688's Vietnamese machine translation.
+- Order API exists twice: Chinese original (`com.alibaba.shared.trade.service.mtoporderservice.queryorder`, the only one captured) and 1688's Vietnamese machine translation (same structure, ignored). Tracking number is `model.logistics.billNo`, so the parcel-list API is not captured.
 - The snapshot link is **built** from `orderEntries[].id` (`trade.1688.com/order/offer_snapshot.htm?order_entry_id=...`), not an API field. The page is client-rendered, so the server cannot fetch it; the extension opens real tabs sequentially and the hook captures `mtopordersnapshotservice.view`.
 - Product description is **not** fetched (decision); the AI writes it from specs/attributes. US-4.6 dropped.
 
 **Working rules for this phase:**
 - Raw captures live in gitignored `apps/server/test/fixtures/raw/` (contain name/phone/address). Never read or print values; only inspect field names/structure when analyzing, and only the user commits masked copies.
 - Hook `.claude/hooks/guard.mjs` runs via `$CLAUDE_PROJECT_DIR`; if it seems inactive, reload hooks (`/hooks`).
+- Task details live in `docs/plan/P0-SPIKE.md`; each task opens with a short **Summary** (known / decided / open). Read that section only, not the whole file. Record decisions there as soon as they are made.
+- Snapshot loop runs in the background service worker (queue in `chrome.storage`); content script only reports per-entry results.
 - Commit and push need user approval; commit messages end with the Co-Authored-By line.
 
 Read before implementing:

@@ -1,4 +1,4 @@
-import { isSuccessBody, isWantedUrl } from "../lib/capture-filter";
+import { isBlockedBody, isSuccessBody, isWantedUrl } from "../lib/capture-filter";
 import { HOOK_SOURCE, type HookMessage } from "../lib/messages";
 import { observeFetch, observeXhr, type ObservedResponse } from "../lib/network-observer";
 
@@ -10,12 +10,17 @@ export default defineContentScript({
   world: "MAIN",
   main() {
     const forward = ({ url, method, status, text }: ObservedResponse) => {
-      if (!isWantedUrl(url) || !isSuccessBody(text)) return;
-      const msg: HookMessage = {
-        source: HOOK_SOURCE,
-        entry: { url, method, status, body: text, timestamp: new Date().toISOString() },
-      };
-      window.postMessage(msg, location.origin);
+      if (!isWantedUrl(url)) return;
+      const msg: HookMessage | null = isSuccessBody(text)
+        ? {
+            source: HOOK_SOURCE,
+            kind: "entry",
+            entry: { url, method, status, body: text, timestamp: new Date().toISOString() },
+          }
+        : isBlockedBody(text)
+          ? { source: HOOK_SOURCE, kind: "blocked" }
+          : null;
+      if (msg) window.postMessage(msg, location.origin);
     };
 
     observeFetch(forward);

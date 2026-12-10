@@ -11,7 +11,7 @@ Parent: `PLAN.md`. Purpose: learn the real 1688 data. Throwaway-quality code is 
 | --- | --- |
 | T1 skeleton | Done, committed |
 | T2 capture | Done, committed (hook with URL allowlist + success filter; popup download). Needs one re-test in Chrome after rebuild |
-| T3 order response | Mostly done from 1 order capture; missing: shipped order (tracking number), 1-item order, 2nd order. See `P0-FINDINGS.md` |
+| T3 order response | Field map done from 1 order + 1 snapshot (`P0-FINDINGS.md` §3b). Skipped for now: 1-item order, 2nd order, multi-parcel order, category names |
 | T4 snapshot check | Structure answered (client-rendered, mtop, link built from entry ID). Open: safe delay, captcha, old-snapshot lifetime, loop location. User tests by hand |
 | T5 fixtures | Not started; raw files exist in `fixtures/raw/` (user masks) |
 | T6 SEO prompts | Not started; input is specs only (no description) |
@@ -48,9 +48,16 @@ Claude never opens 1688.com or reads `fixtures/raw/` (`SECURITY.md`).
 - **Done:** one table in `P0-FINDINGS.md`: field needed by PRD, where it comes from, or "missing".
 
 ### T4. Snapshot check (only if T3 shows missing fields)
+**Summary (Dec 11, 2026):**
+- Known: snapshot page is client-rendered, data comes from signed mtop `view`; link built from `orderEntries[].id`.
+- Decided: loop runs in the **background service worker**. It owns a queue persisted in `chrome.storage` (the worker is killed after ~30 s idle, so each step reads state, does one entry, writes state), opens one tab at a time (`active: false`), closes it after capture. The content script/hook only reports `{entryId, ok | captcha}` to the worker. Rejected: content script (no `chrome.tabs`, dies on navigation), offscreen document (no tabs API, iframe likely blocked), server (signed API, no login session, would mean calling 1688 internals).
+- Captcha: stop the queue, mark `blocked`, bring the tab to front for the user, then a "Continue" button.
+- Built (Dec 11, 2026): `entrypoints/background.ts` + `lib/snapshot-{config,targets,queue,runner,storage}.ts` + `lib/captcha-detector.ts`; popup section "Snapshot sản phẩm". Random delay 2–4.5 s, one tab per distinct `sourceId`, 30 s capture timeout. By hand, no captcha seen on snapshot pages. Captcha (slider popup) is **detected, never solved**: loop pauses, tab is brought to front, user drags the slider, the captured response resumes the loop automatically. Captcha selectors in `captcha-detector.ts` are guesses; the 30 s timeout is the safety net. Needs a real-Chrome test.
+- Open (user tests by hand): safe delay (+ jitter), captcha frequency, old-snapshot lifetime, whether background tabs get throttled (fallback: small separate window), whether the queue must survive a browser restart, visible vs. silent tabs.
+
 - By hand in DevTools: is the snapshot URL in the order data? Is the page server-rendered? Same-site as the order page? (Answered: URL is built from `orderEntries[].id`; page is client-rendered via mtop.)
 - Record what the snapshot adds (images, attributes). Description is ignored by decision.
-- Decide where the loop will run: content script, background tab, or offscreen document.
+- ~~Decide where the loop will run~~ → background service worker (see summary above).
 - Measure a safe delay by hand-loading a few snapshots slowly; note any captcha or throttling. Do not script bulk requests.
 - **Done:** answers to the snapshot open points in `PROJECT-STRUCTURE.md` §8.
 
