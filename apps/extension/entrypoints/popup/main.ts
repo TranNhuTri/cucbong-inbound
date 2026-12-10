@@ -1,3 +1,4 @@
+import { buildCapturePayload, captureFileName, entrySizeKb } from "../../lib/capture-export";
 import type { EntriesResponse, PopupRequest } from "../../lib/messages";
 
 const statusEl = document.getElementById("status")!;
@@ -29,7 +30,7 @@ function render() {
     url.textContent = `${i + 1}. [${e.status}] ${e.url}`; // textContent: never innerHTML
     const size = document.createElement("span");
     size.className = "size";
-    size.textContent = `${(e.size / 1024).toFixed(1)} KB`;
+    size.textContent = `${entrySizeKb(e)} KB`;
     row.append(url, size);
     listEl.append(row);
   });
@@ -42,15 +43,11 @@ async function refresh() {
 
 function download() {
   if (!current || current.entries.length === 0) return;
-  const payload = {
-    pageUrl: current.pageUrl,
-    capturedAt: new Date().toISOString(),
-    entries: current.entries.map((e) => ({ ...e, body: JSON.parse(e.body) })),
-  };
+  const payload = buildCapturePayload(current);
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `1688-capture-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+  a.download = captureFileName();
   a.click();
   URL.revokeObjectURL(a.href);
 }

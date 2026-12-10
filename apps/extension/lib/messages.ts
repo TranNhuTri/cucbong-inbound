@@ -7,8 +7,6 @@ export interface CapturedEntry {
   status: number;
   /** Raw response text (valid JSON, verified by the hook). */
   body: string;
-  /** Body length in characters. */
-  size: number;
   /** ISO timestamp when the response was observed. */
   timestamp: string;
 }

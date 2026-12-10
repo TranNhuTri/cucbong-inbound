@@ -1,6 +1,6 @@
+import { CaptureStore } from "../lib/capture-store";
 import {
   HOOK_SOURCE,
-  type CapturedEntry,
   type EntriesResponse,
   type HookMessage,
   type PopupRequest,
@@ -13,21 +13,24 @@ export default defineContentScript({
   matches: ["*://*.1688.com/*"],
   runAt: "document_start",
   main() {
-    const entries: CapturedEntry[] = [];
+    const store = new CaptureStore();
 
     window.addEventListener("message", (event: MessageEvent<HookMessage>) => {
       if (event.source !== window || event.data?.source !== HOOK_SOURCE) return;
-      entries.push(event.data.entry);
+      store.add(event.data.entry);
     });
 
+    // One handler per request type: a new PopupRequest variant fails to compile until handled here.
+    const handlers: { [K in PopupRequest["type"]]: () => unknown } = {
+      "get-entries": (): EntriesResponse => ({ pageUrl: location.href, entries: store.list() }),
+      "clear-entries": () => {
+        store.clear();
+        return { ok: true };
+      },
+    };
+
     browser.runtime.onMessage.addListener((req: PopupRequest, _sender, sendResponse) => {
-      if (req.type === "get-entries") {
-        const res: EntriesResponse = { pageUrl: location.href, entries };
-        sendResponse(res);
-      } else if (req.type === "clear-entries") {
-        entries.length = 0;
-        sendResponse({ ok: true });
-      }
+      sendResponse(handlers[req.type]());
     });
 
     console.log("[cucbong] content script loaded", location.href);
