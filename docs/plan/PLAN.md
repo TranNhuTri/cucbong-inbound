@@ -7,8 +7,7 @@ Follows the roadmap in `PRD.md`. Each phase ends with a concrete, checkable resu
 - [x] WXT extension (MV3) on the order detail page; capture the order JSON the page already requests (T1, T2 done).
 - [ ] Save raw samples to `apps/server/test/fixtures/raw/` (gitignored); make masked copies in `fixtures/`.
 - [x] Check what the JSON lacks: snapshot link is built from the entry ID; snapshot page is client-rendered (needs a real tab). Description is not fetched.
-- [ ] Manual delay/captcha test on a few snapshots; capture a shipped order (tracking number).
-- [ ] Try SEO prompts by hand on 2-3 real products.
+- [x] Snapshot loop built and tested in Chrome (T4). Shipped order with tracking number captured.
 - [ ] Settle the open points in `PROJECT-STRUCTURE.md` §8.
 
 **Done when:** masked fixtures committed, and we know which fields come from JSON vs snapshot.
@@ -27,7 +26,7 @@ Follows the roadmap in `PRD.md`. Each phase ends with a concrete, checkable resu
 ## M2: SEO content
 **Scope:** E4 and sheet 3.
 1. AI settings (key stored in `settings` table, masked in UI).
-2. Vercel AI SDK: generate Vietnamese title/description per product.
+2. Vercel AI SDK: generate Vietnamese title/description per product. Draft and tune the SEO prompts here on real fixtures (moved from P0).
 3. Review UI: edit, approve, regenerate. Approved content is never overwritten.
 4. Sheet 3 in Excel.
 

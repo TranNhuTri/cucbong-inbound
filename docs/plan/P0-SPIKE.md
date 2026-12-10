@@ -13,9 +13,9 @@ Parent: `PLAN.md`. Purpose: learn the real 1688 data. Throwaway-quality code is 
 | T2 capture | Done, committed (hook with URL allowlist + success filter; popup download). Needs one re-test in Chrome after rebuild |
 | T3 order response | Field map done from 1 order + 1 snapshot (`P0-FINDINGS.md` §3b). Skipped for now: 1-item order, 2nd order, multi-parcel order, category names |
 | T4 snapshot check | **Done, tested in Chrome (Dec 11).** Loop built in the background worker (random 2–4.5 s delay, captcha pause); manual test steps passed. Remaining small points listed in T4 summary |
-| T5 fixtures | Not started; raw files exist in `fixtures/raw/` (user masks) |
-| T6 SEO prompts | Not started; input is specs only (no description) |
-| T7 findings | `P0-FINDINGS.md` drafted with what is known; finalize after T3/T4/T5 |
+| T5 fixtures | In progress: `scripts/mask-fixture.mjs` written and tested on synthetic data; user runs it on the raw captures, Claude reviews the output |
+| T6 SEO prompts | **Dropped from P0** (Dec 11, 2026): prompt tuning belongs to M2 (SEO content), where it is tested in the real app |
+| T7 findings | `P0-FINDINGS.md` drafted with what is known; finalize after T3/T5 |
 
 Decision: product description is not fetched; only specs/attributes feed the AI. Description quality is a later-phase concern.
 
@@ -64,14 +64,13 @@ Claude never opens 1688.com or reads `fixtures/raw/` (`SECURITY.md`).
 
 ### T5. Fixtures
 - Raw samples go to `apps/server/test/fixtures/raw/` (gitignored).
-- User masks personal fields into `apps/server/test/fixtures/` (e.g. `order-multi-variant.json`).
+- User runs `node scripts/mask-fixture.mjs <raw file> apps/server/test/fixtures/<name>.json` (e.g. `order-multi-variant.json`). The script keeps only the Chinese order API and snapshot `view`, masks personal fields by key name, strips URL query strings, and prints a report of key paths (never values): masked fields, still-suspicious keys, possible phone/email leaks.
+- Fix the script (not the output by hand) when the report shows something; rerun until the report is clean.
 - Claude reviews masked files for leftover personal data before commit.
 - **Done:** at least 3 masked order fixtures (and snapshot HTML if needed), committed.
 
-### T6. SEO prompt trial
-- Take 2-3 products from the fixtures, try prompts in any AI chat: Vietnamese title, description, keywords per PRD AI rules.
-- Save prompt drafts in `docs/plan/P0-FINDINGS.md`; they seed `apps/server/src/ai/`.
-- **Done:** one prompt version the user judges acceptable.
+### T6. SEO prompt trial: dropped
+Decision (Dec 11, 2026): SEO prompts are designed and tuned in M2, when the AI layer exists and can be tried on real fixtures end to end. P0 only has to prove the data is there (specs/attributes/variants/category are in the fixtures).
 
 ### T7. Findings and decisions
 - Write `docs/plan/P0-FINDINGS.md`: field map, snapshot verdict, delay, entrypoint patterns, prompts, risks.
@@ -79,13 +78,12 @@ Claude never opens 1688.com or reads `fixtures/raw/` (`SECURITY.md`).
 - **Done:** user reviews and approves; M1 can start.
 
 ## Order
-T1 → T2 → T3 → (T4 if needed) → T5 → T6 → T7. T6 can run in parallel after T5.
+T1 → T2 → T3 → T4 → T5 → T7 (T6 dropped, see above).
 
 ## Exit criteria
 - Masked fixtures committed.
 - Every PRD field is mapped to JSON, snapshot, or marked missing.
 - Snapshot strategy decided (or confirmed unnecessary).
-- Default SEO prompt drafted.
 
 ## Risks
 | Risk | Mitigation |

@@ -253,7 +253,7 @@ See `docs/plan/P0-FINDINGS.md` for the field map.
 
 ## Roadmap
 
-1. **Extension spike (P0)** on the order detail page: record the order API and snapshot page structure, save sample data, try SEO prompts.
+1. **Extension spike (P0)** on the order detail page: record the order API and snapshot page structure, save sample data.
 2. **Milestone 1 – Order to Excel:** E1, E2, E3, US-5.1, US-6.1. Result: Excel with sheets 1, 2, 4 from real data.
 3. **Milestone 2 – SEO content:** E4 and sheet 3. Result: a 50-product order with all content approved.
 4. **Milestone 3 – Polish:** remaining Should stories, real use on 2–3 orders, bug fixing.

@@ -2,7 +2,7 @@
 
 Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extension, translates to Vietnamese, generates Shopee SEO content with AI, and exports a 4-sheet Excel. Single user.
 
-**Status (Dec 11, 2026):** phase **P0 extension spike**, branch `spike/capture-1688-order-json`. Done: monorepo scaffold, security hook, WXT extension (T1), network capture (T2: MAIN-world hook + allowlist filter + popup that downloads JSON) and the snapshot loop (T4: background worker, random delay, captcha pause; tested in Chrome). `apps/server`, `apps/web`, `packages/core` are still empty stubs. Next: user captures more orders (T3 leftovers), then fixtures (T5), SEO prompt trial (T6), final `docs/plan/P0-FINDINGS.md` (T7). Task state: `docs/plan/P0-SPIKE.md`.
+**Status (Dec 11, 2026):** phase **P0 extension spike**, branch `spike/capture-1688-order-json`. Done: monorepo scaffold, security hook, WXT extension (T1), network capture (T2: MAIN-world hook + allowlist filter + popup that downloads JSON) and the snapshot loop (T4: background worker, random delay, captcha pause; tested in Chrome). `apps/server`, `apps/web`, `packages/core` are still empty stubs. Next: user captures more orders (T3 leftovers), then fixtures (T5, masked with `scripts/mask-fixture.mjs`), final `docs/plan/P0-FINDINGS.md` (T7). SEO prompt trial (T6) is dropped from P0; prompts are tuned in M2. Task state: `docs/plan/P0-SPIKE.md`.
 
 **What P0 found (details in `docs/plan/P0-FINDINGS.md`):**
 - Data comes from signed mtop APIs, captured by wrapping `fetch`/XHR; we never call them ourselves.

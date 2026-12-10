@@ -81,5 +81,5 @@ Checked on 1 order (32 lines, 9 products) and 1 snapshot; the snapshot's `snapsh
 ## 6. Entrypoint match patterns
 Currently broad: `*://*.1688.com/*` for both scripts. Narrow after the order detail URL and the snapshot URL are confirmed on 3–5 orders.
 
-## 7. SEO prompt trial (T6)
-Not started. Input will be: original name, attribute list, variants, category. No description.
+## 7. SEO prompt trial (T6): dropped from P0
+Moved to M2 (decided Dec 11, 2026). Input will be: original name, attribute list, variants, category. No description.
