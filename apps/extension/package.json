@@ -1,5 +1,16 @@
 {
   "name": "@cucbong/extension",
   "private": true,
-  "type": "module"
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "typecheck": "tsc --noEmit",
+    "postinstall": "wxt prepare"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "wxt": "^0.20.0"
+  }
 }
