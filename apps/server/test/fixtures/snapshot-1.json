@@ -1,0 +1,421 @@
+{
+  "pageUrl": "https://air.1688.com/app/ctf-page/trade-migration/offer-snapshot.html",
+  "capturedAt": "2026-12-10T16:53:43.028Z",
+  "entries": [
+    {
+      "url": "https://h5api.m.1688.com/h5/mtop.1688.mtopordersnapshotservice.view/1.0/",
+      "method": "POST",
+      "status": 200,
+      "body": {
+        "api": "mtop.1688.mtopordersnapshotservice.view",
+        "data": {
+          "medalModel": {
+            "bigIconUrl": "https://example.invalid/mock-1.png",
+            "description": "",
+            "gradeName": "模拟文本1",
+            "gradeSort": 2,
+            "holder": true,
+            "id": 1,
+            "medalName": "模拟文本2",
+            "middleIconUrl": "https://example.invalid/mock-1.png",
+            "miniIconUrl": "https://example.invalid/mock-1.png",
+            "name": "模拟文本3",
+            "null": false,
+            "smallIconUrl": "https://example.invalid/mock-1.png",
+            "strArrivedDate": "2025-01-01",
+            "targetUrl": "https://example.invalid/mock-2.htm",
+            "userType": "2"
+          },
+          "isBuyerSecuritySupport": false,
+          "isDae": false,
+          "bizType": "cn",
+          "guaranteeInfo": {
+            "hkbz": false,
+            "qtpf": false,
+            "rsms": false,
+            "zsbj": false
+          },
+          "coperatedLoginId": "模拟文本4",
+          "TPLevel": "ctp",
+          "tradeInfo": {
+            "accountPeriodPayment": false,
+            "alipayAssurePayment": true,
+            "assureEnable": false,
+            "bankInstantPayment": false,
+            "carriageDetail": "模拟文本5",
+            "certificatePayment": false,
+            "currency": "CNY",
+            "ensureEnable": true,
+            "etcEnable": false,
+            "freightTemplateInfo": {
+              "freightTemplateId": 15389832,
+              "name": "模拟文本6",
+              "subFreightTemplateInfos": [
+                {
+                  "calFreightType": "1",
+                  "firstWeight": 0.5,
+                  "firstWeightFee": 400,
+                  "nextWeight": 0.5,
+                  "nextWeightFee": 100,
+                  "type": 0
+                }
+              ],
+              "type": "3"
+            },
+            "hyperLinkOrder": false,
+            "instantEnable": false,
+            "minQuantity": 1,
+            "mixSupport": true,
+            "prechargeEnable": false,
+            "priceRange": [
+              {
+                "begin": 1,
+                "end": 639,
+                "price": 2
+              },
+              {
+                "begin": 640,
+                "end": 0,
+                "price": 1.5
+              }
+            ],
+            "productLimitInfo": {
+              "beginQuantity": 1,
+              "mix": true,
+              "mixBegin": 1
+            },
+            "promiseSendGoodTime": 172800,
+            "promotionLimitInfo": {
+              "beginQuantity": -1,
+              "commonMixRuleInfoList": [
+                {
+                  "bizType": "common",
+                  "buy": 174.7,
+                  "limit": 50,
+                  "type": "amount"
+                }
+              ],
+              "commonMixSupport": true
+            },
+            "sevenDayEnable": false,
+            "tradeType": "50060",
+            "unit": "模拟文本7"
+          },
+          "isOldSnapshot": false,
+          "gmtCreate": "2025-01-01 01:00:00",
+          "snapshotModel": {
+            "isDisable": false,
+            "sourceId": "1000000000001",
+            "sourceType": "OFFER",
+            "sourceTypeStr": "common"
+          },
+          "domainId": "mock-text-1",
+          "productInfo": {
+            "area": "模拟文本8",
+            "areaCode": "100002",
+            "categoryId": 125752001,
+            "categoryList": [
+              201547801,
+              10287,
+              125752001
+            ],
+            "city": "模拟文本9",
+            "cityName": "模拟文本9",
+            "country": "CN",
+            "detail": "mock-text-2",
+            "detailUrl": "https://example.invalid/mock-3",
+            "featureAttribute": [
+              {
+                "fid": 287,
+                "name": "模拟文本10",
+                "value": "模拟文本11"
+              },
+              {
+                "fid": 2561,
+                "name": "模拟文本12",
+                "value": "模拟文本13"
+              },
+              {
+                "fid": 973,
+                "name": "模拟文本14",
+                "value": "模拟文本15"
+              },
+              {
+                "fid": 2176,
+                "name": "模拟文本16",
+                "value": "模拟文本17"
+              },
+              {
+                "fid": 7869,
+                "name": "模拟文本18",
+                "value": "模拟文本19"
+              },
+              {
+                "fid": 31696,
+                "name": "模拟文本20",
+                "value": "模拟文本21"
+              },
+              {
+                "fid": 20769520,
+                "name": "模拟文本22",
+                "value": "模拟文本23"
+              },
+              {
+                "fid": 100124790,
+                "name": "模拟文本24",
+                "value": "模拟文本19"
+              },
+              {
+                "fid": 100732025,
+                "name": "模拟文本25",
+                "value": "模拟文本26"
+              },
+              {
+                "fid": 364,
+                "name": "模拟文本27",
+                "value": "模拟文本28"
+              },
+              {
+                "fid": 3216,
+                "name": "模拟文本29",
+                "value": "模拟文本30"
+              },
+              {
+                "fid": 8549,
+                "name": "模拟文本31",
+                "value": "模拟文本32"
+              },
+              {
+                "fid": 2489638,
+                "name": "模拟文本33",
+                "value": "模拟文本34"
+              },
+              {
+                "fid": 664537940,
+                "name": "模拟文本35",
+                "value": "模拟文本36"
+              }
+            ],
+            "memberId": "mock-text-1",
+            "offerTags": [
+              "100003",
+              "100004",
+              "100005",
+              "100006",
+              "100007",
+              "100008",
+              "100009",
+              "100010",
+              "100011",
+              "100012",
+              "100013",
+              "100014",
+              "100015",
+              "100016",
+              "100017",
+              "100018",
+              "100019",
+              "100020",
+              "100021",
+              "100022",
+              "100023",
+              "100024",
+              "100025",
+              "100026",
+              "100027",
+              "100028",
+              "100029",
+              "100030",
+              "100031",
+              "100032",
+              "100033",
+              "100034",
+              "100035",
+              "100036",
+              "100037",
+              "100038",
+              "100039",
+              "100040",
+              "100041",
+              "100042",
+              "100043",
+              "100044",
+              "100045",
+              "100046",
+              "100047",
+              "100048",
+              "100049",
+              "100050",
+              "100051",
+              "100052",
+              "100053",
+              "100054",
+              "1000055",
+              "1000056"
+            ],
+            "productName": "模拟文本37",
+            "province": "模拟文本38",
+            "signInfo": {
+              "cod": false,
+              "groupOffer": false,
+              "hasFreightTemplate": false,
+              "mixWholeSale": false,
+              "pictureAuthOffer": false,
+              "priceAuthOffer": false,
+              "sellerPayFreight": false,
+              "vipMall": false
+            },
+            "specInfoModel": {
+              "specItems": [
+                {
+                  "specName": "模拟文本29",
+                  "specValue": "模拟文本39"
+                }
+              ]
+            }
+          },
+          "memberModel": {
+            "activedBaseSite": false,
+            "approvedFree": false,
+            "assureDisable": false,
+            "categoryId": 0,
+            "companyName": "模拟文本40",
+            "distrActive": false,
+            "distrEnable": false,
+            "eBankPay": false,
+            "emailActiveOnly": false,
+            "emailLogin": false,
+            "enterpriseTP": false,
+            "etc": false,
+            "famous": false,
+            "free": false,
+            "historyLoginMobile": false,
+            "inUmp": false,
+            "industryBrand": false,
+            "instantActive": false,
+            "investment": false,
+            "loginName": "模拟文本4",
+            "mailAddressValid": false,
+            "manufacturer": false,
+            "maturity": 0,
+            "memberId": "mock-text-1",
+            "mobileLogin": false,
+            "multiSign2": 0,
+            "multiSign3": 0,
+            "multiSign4": 0,
+            "name": "模拟文本41",
+            "personTP": false,
+            "prechargeActive": false,
+            "prechargeDisabled": false,
+            "sm": false,
+            "supportCertificate": false,
+            "supportStepPay": false,
+            "supportStepPayInstant": false,
+            "test": false,
+            "title": "mock-text-3",
+            "tp": false,
+            "trade": false,
+            "trustScore": 0,
+            "userTag5": 0,
+            "userTag6": 0,
+            "userTag7": 0,
+            "userTag8": 0,
+            "vipSupplier": false,
+            "wholesale": false
+          },
+          "industrySecurityVOList": [
+            {
+              "code": "qtwlybt",
+              "description": "模拟文本42",
+              "groupId": "4",
+              "logoUrl": "https://example.invalid/mock-4.png",
+              "name": "模拟文本43",
+              "shortCode": "qtwlybt",
+              "type": "protect"
+            },
+            {
+              "code": "lsjst_s",
+              "description": "模拟文本44",
+              "groupId": "7",
+              "logoUrl": "https://example.invalid/mock-5.png",
+              "name": "模拟文本45",
+              "shortCode": "lsjst_s",
+              "type": "protect"
+            },
+            {
+              "code": "ssbxsfh",
+              "description": "模拟文本46",
+              "groupId": "1",
+              "logoUrl": "https://example.invalid/mock-6.png",
+              "name": "模拟文本47",
+              "serviceLink": "https://example.invalid/mock-7.html",
+              "shortCode": "D",
+              "type": "protect"
+            },
+            {
+              "code": "shyc",
+              "description": "模拟文本48",
+              "logoUrl": "https://example.invalid/mock-8.gif",
+              "name": "模拟文本49",
+              "serviceLink": "https://example.invalid/mock-9",
+              "shortCode": "shyc",
+              "type": "protect"
+            },
+            {
+              "code": "kjshyc",
+              "description": "模拟文本50",
+              "logoUrl": "https://example.invalid/mock-8.gif",
+              "name": "模拟文本49",
+              "serviceLink": "https://example.invalid/mock-9",
+              "shortCode": "kjshyc",
+              "type": "protect"
+            },
+            {
+              "code": "thbyf_s",
+              "description": "模拟文本51",
+              "groupId": "9",
+              "logoUrl": "https://example.invalid/mock-8.gif",
+              "name": "模拟文本52",
+              "serviceLink": "https://example.invalid/mock-10",
+              "shortCode": "HH",
+              "type": "insurance"
+            },
+            {
+              "code": "thbyf_s",
+              "description": "模拟文本51",
+              "logoUrl": "https://example.invalid/mock-11.gif",
+              "name": "模拟文本52",
+              "shortCode": "HH",
+              "type": "insurance"
+            }
+          ],
+          "isGuaranteeSupport": false,
+          "winportUrlModel": {
+            "certificateUrl": "https://example.invalid/mock-12.htm",
+            "certifyUrl": "https://example.invalid/mock-13.htm",
+            "companyUrl": "https://example.invalid/mock-14.htm",
+            "indexUrl": "https://example.invalid/mock-15",
+            "offerListUrl": "https://example.invalid/mock-16.htm"
+          },
+          "snapshotImages": [
+            {
+              "imageUrl": "https://example.invalid/mock-17.jpg",
+              "midImageUrl": "https://example.invalid/mock-18.jpg",
+              "summImageUrl": "https://example.invalid/mock-19.jpg"
+            }
+          ],
+          "userType": "",
+          "avProvider": "模拟文本53",
+          "fromBops": false,
+          "tpYear": 10
+        },
+        "ret": [
+          "模拟文本54"
+        ],
+        "traceId": "mock-text-4",
+        "v": "1.0"
+      },
+      "timestamp": "2026-12-10T16:53:40.910Z"
+    }
+  ]
+}

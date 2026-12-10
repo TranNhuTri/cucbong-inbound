@@ -20,9 +20,9 @@ Status: draft. Test runner and details are finalized at M1, once real fixtures e
 
 ## Fixtures
 
-- Only real data, masked by the user (names, addresses, phones). Never invented payloads.
+- Generated from real captures by `scripts/mask-fixture.mjs` (whitelist): structure and value formats are real, every value is mocked except enums the parser needs. Never hand-written payloads. AI output quality is tested by hand, not with fixtures.
 - Raw samples live in `apps/server/test/fixtures/raw/` (gitignored). Claude never reads them.
-- Masked fixtures live in `apps/server/test/fixtures/`, e.g. `order-multi-variant.json`.
+- Mock fixtures live in `apps/server/test/fixtures/`, e.g. `order-multi-variant.json`.
 - Each fixture has an expected-output file (e.g. `order-multi-variant.expected.json`) written or approved by the user.
 
 ## Workflow
@@ -31,7 +31,7 @@ Status: draft. Test runner and details are finalized at M1, once real fixtures e
 2. The user reviews and approves the tests.
 3. Claude writes code until the tests pass.
 4. If a test fails, fix the code, not the test. If the test seems wrong, ask the user; do not change it silently.
-5. When 1688 changes its format, add a new masked fixture first, then fix the parser.
+5. When 1688 changes its format, add a new mock fixture first, then fix the parser.
 
 ## Open items (decide at M1)
 

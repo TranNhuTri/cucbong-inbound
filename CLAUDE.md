@@ -2,7 +2,7 @@
 
 Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extension, translates to Vietnamese, generates Shopee SEO content with AI, and exports a 4-sheet Excel. Single user.
 
-**Status (Dec 11, 2026):** phase **P0 extension spike**, branch `spike/capture-1688-order-json`. Done: monorepo scaffold, security hook, WXT extension (T1), network capture (T2: MAIN-world hook + allowlist filter + popup that downloads JSON) and the snapshot loop (T4: background worker, random delay, captcha pause; tested in Chrome). `apps/server`, `apps/web`, `packages/core` are still empty stubs. Next: user captures more orders (T3 leftovers), then fixtures (T5, masked with `scripts/mask-fixture.mjs`), final `docs/plan/P0-FINDINGS.md` (T7). SEO prompt trial (T6) is dropped from P0; prompts are tuned in M2. Task state: `docs/plan/P0-SPIKE.md`.
+**Status (Dec 11, 2026):** phase **P0 extension spike**, branch `spike/capture-1688-order-json`. Done: monorepo scaffold, security hook, WXT extension (T1), network capture (T2: MAIN-world hook + allowlist filter + popup that downloads JSON) and the snapshot loop (T4: background worker, random delay, captcha pause; tested in Chrome). `apps/server`, `apps/web`, `packages/core` are still empty stubs. Next: user captures more orders (T3 leftovers), then fixtures (T5, mocked with `scripts/mask-fixture.mjs`), final `docs/plan/P0-FINDINGS.md` (T7). SEO prompt trial (T6) is dropped from P0; prompts are tuned in M2. Task state: `docs/plan/P0-SPIKE.md`.
 
 **What P0 found (details in `docs/plan/P0-FINDINGS.md`):**
 - Data comes from signed mtop APIs, captured by wrapping `fetch`/XHR; we never call them ourselves.
@@ -11,7 +11,7 @@ Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extensi
 - Product description is **not** fetched (decision); the AI writes it from specs/attributes. US-4.6 dropped.
 
 **Working rules for this phase:**
-- Raw captures live in gitignored `apps/server/test/fixtures/raw/` (contain name/phone/address). Never read or print values; only inspect field names/structure when analyzing, and only the user commits masked copies.
+- Raw captures live in gitignored `apps/server/test/fixtures/raw/` (contain name/phone/address). Never read or print values; only inspect field names/structure when analyzing, and only the user commits the mock copies.
 - Hook `.claude/hooks/guard.mjs` runs via `$CLAUDE_PROJECT_DIR`; if it seems inactive, reload hooks (`/hooks`).
 - Task details live in `docs/plan/P0-SPIKE.md`; each task opens with a short **Summary** (known / decided / open). Read that section only, not the whole file. Record decisions there as soon as they are made.
 - Snapshot loop runs in the background service worker (queue in `chrome.storage`); content script only reports per-entry results.
@@ -37,4 +37,4 @@ Read before implementing:
 
 - TDD for the 1688 parser, Zod schemas, and business logic (see `docs/engineering/TESTING.md`). Not for the P0 spike or UI.
 - Never edit a test to make it pass. If a test looks wrong, ask the user.
-- Fixtures come only from real, masked data. Never invent 1688 payloads.
+- Fixtures are generated from real captures by `scripts/mask-fixture.mjs`: real structure and value formats, every value mocked. Never hand-write 1688 payloads.
