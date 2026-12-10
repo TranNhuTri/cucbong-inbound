@@ -20,6 +20,7 @@ Read before implementing:
 - `docs/engineering/PROJECT-STRUCTURE.md`: stack, monorepo layout, conventions
 - `docs/engineering/SECURITY.md`: secrets, personal data, 1688 safety (enforced by `.claude/hooks/guard.mjs`)
 - `docs/engineering/TESTING.md`: what gets TDD, fixtures, test workflow
+- `docs/engineering/CODING-GUIDELINES.md`: how to write code here (layering, design patterns, cleanup checklist). Follow it for every change.
 
 ## Key rules
 

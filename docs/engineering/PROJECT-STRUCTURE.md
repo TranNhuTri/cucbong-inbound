@@ -46,7 +46,7 @@ cucbong-inbound/
 │  │  │  ├─ order.content.ts        # isolated world: keeps entries, answers popup; later "Get this order" button, snapshot loop, progress
 │  │  │  ├─ background.ts           # (planned) send queue, connection badge
 │  │  │  └─ popup/                  # P0: list + download JSON; later status, pairing token input
-│  │  └─ lib/               # messages.ts, capture-filter.ts (P0); later server client, captcha detection
+│  │  └─ lib/               # messages.ts, capture-filter.ts, network-observer.ts, capture-store.ts, capture-export.ts (P0); later server client, captcha detection
 │  ├─ server/               # Hono on Node
 │  │  ├─ src/
 │  │  │  ├─ routes/         # ingest, orders, products, settings, export
