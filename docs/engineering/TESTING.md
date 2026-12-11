@@ -33,8 +33,12 @@ Status: draft. Test runner and details are finalized at M1, once real fixtures e
 4. If a test fails, fix the code, not the test. If the test seems wrong, ask the user; do not change it silently.
 5. When 1688 changes its format, add a new mock fixture first, then fix the parser.
 
-## Open items (decide at M1)
+## Setup (decided at M1/T1, Dec 11, 2026)
 
-- Test runner (likely Vitest, to match the TypeScript monorepo).
-- Where shared test helpers live.
+- Runner: Vitest 5, one root `vitest.config.ts`; `pnpm test` runs every `*.test.ts` in `packages/*/src`, `apps/server/src` and `apps/server/test`. The extension has no tests (verified by running).
+- Typecheck: `pnpm typecheck` runs `tsc --noEmit` in each package; shared `tsconfig.base.json` (strict, `noUncheckedIndexedAccess`, unused checks).
+- Shared test helpers: none yet. When the parser tests need a fixture loader, put it in `apps/server/test/helpers/`; extract to a shared place only if a second package needs it.
+
+## Open items
+
 - Whether to add a CI check.

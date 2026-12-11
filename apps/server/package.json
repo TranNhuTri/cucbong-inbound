@@ -1,5 +1,12 @@
 {
   "name": "@cucbong/server",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
+    "typecheck": "tsc --noEmit"
+  }
 }
