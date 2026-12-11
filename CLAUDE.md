@@ -2,7 +2,7 @@
 
 Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extension, translates to Vietnamese, generates Shopee SEO content with AI, and exports a 4-sheet Excel. Single user.
 
-**Status (Dec 11, 2026):** phase **P0 extension spike**, branch `spike/capture-1688-order-json`. Done: monorepo scaffold, security hook, WXT extension (T1), network capture (T2: MAIN-world hook + allowlist filter + popup that downloads JSON) and the snapshot loop (T4: background worker, random delay, captcha pause; tested in Chrome). `apps/server`, `apps/web`, `packages/core` are still empty stubs. Fixtures done (T5: `order-1.json`, `snapshot-1.json`, mocked by `scripts/mask-fixture.mjs`) and findings finalized (T7, waiting for user review). P0 approved by the user (Dec 11, 2026). Next: M1 (server + parser + Excel); task plan and state in `docs/plan/M1-ORDER-TO-EXCEL.md`. SEO prompt trial (T6) is dropped from P0; prompts are tuned in M2. P0 task state: `docs/plan/P0-SPIKE.md`.
+**Status (Dec 11, 2026):** phase **M1 (order to Excel)**, branch `feat/m1-order-to-excel`. P0 (extension spike) is done and approved; findings in `docs/plan/P0-FINDINGS.md`. M1/T1 tooling is done; T2 (core schemas, TDD) is in progress. Task plan and state: `docs/plan/M1-ORDER-TO-EXCEL.md`. Extension (capture + snapshot loop) works and is tested in Chrome; `apps/server` has only config, `apps/web` is empty. Fixtures: masked `order-1.json` and `snapshot-1.json` in `apps/server/test/fixtures/1688/`.
 
 **What P0 found (details in `docs/plan/P0-FINDINGS.md`):**
 - Data comes from signed mtop APIs, captured by wrapping `fetch`/XHR; we never call them ourselves.
@@ -11,7 +11,7 @@ Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extensi
 - Product description is **not** fetched (decision); the AI writes it from specs/attributes. US-4.6 dropped.
 
 **Working rules for this phase:**
-- Raw captures live in gitignored `apps/server/test/fixtures/raw/` (contain name/phone/address). Never read or print values; only inspect field names/structure when analyzing, and only the user commits the mock copies.
+- Raw captures live in gitignored `apps/server/test/fixtures/raw/` (masked copies are in `fixtures/1688/`) (contain name/phone/address). Never read or print values; only inspect field names/structure when analyzing, and only the user commits the mock copies.
 - Hook `.claude/hooks/guard.mjs` runs via `$CLAUDE_PROJECT_DIR`; if it seems inactive, reload hooks (`/hooks`).
 - Task details live in `docs/plan/P0-SPIKE.md`; each task opens with a short **Summary** (known / decided / open). Read that section only, not the whole file. Record decisions there as soon as they are made.
 - Snapshot loop runs in the background service worker (queue in `chrome.storage`); content script only reports per-entry results.

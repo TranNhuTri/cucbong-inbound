@@ -1,6 +1,6 @@
 # Testing
 
-Status: draft. Test runner and details are finalized at M1, once real fixtures exist (see `P0-SPIKE.md` T5).
+Status: Vitest set up at M1/T1; details below are in use.
 
 ## Scope
 
@@ -22,7 +22,7 @@ Status: draft. Test runner and details are finalized at M1, once real fixtures e
 
 - Generated from real captures by `scripts/mask-fixture.mjs` (whitelist): structure and value formats are real, every value is mocked except enums the parser needs. Never hand-written payloads. AI output quality is tested by hand, not with fixtures.
 - Raw samples live in `apps/server/test/fixtures/raw/` (gitignored). Claude never reads them.
-- Mock fixtures live in `apps/server/test/fixtures/`, e.g. `order-multi-variant.json`.
+- Mock fixtures live in `apps/server/test/fixtures/1688/`, e.g. `order-multi-variant.json`.
 - Each fixture has an expected-output file (e.g. `order-multi-variant.expected.json`) written or approved by the user.
 
 ## Workflow

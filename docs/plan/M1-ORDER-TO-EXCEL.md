@@ -8,6 +8,7 @@ Out of M1: SEO content and sheet 3 (M2), glossary US-2.3, suggested price US-3.4
 | Task | State |
 | --- | --- |
 | T1 Tooling | **Done** (Dec 11, 2026) |
+| Cleanup (folder structure) | **Done** (Dec 11, 2026), see "Cleanup" below |
 | T2 Core schemas | Todo |
 | T3 Order parser | Todo |
 | T4 Snapshot parser | Todo |
@@ -82,6 +83,7 @@ Vertical slice first: T1–T7 give "click in Chrome → order stored on server".
 
 ### T6. Server API (Hono)
 **Summary:** one process serves API and, later, the built SPA on port 5688, bound to `127.0.0.1`.
+- Structure: `app.ts` builds the Hono app (no listening), `index.ts` only starts it; use cases go in `services/` (for example `ingest-service.ts`) and routes stay wiring-only. Create these folders here, not before.
 - Routes (wiring only): `POST /api/ingest`, `GET /api/health`, `GET /api/orders`, `GET /api/orders/:id`, `PATCH /api/orders/:id` (exchange rate, warehouse fee, weight, notes), `GET /api/orders/:id/export`, `GET/PUT /api/settings`.
 - Pairing token: generated on first start, stored in `settings`, required on every `/api/ingest` and from the web (same origin); CORS allows only the extension origin and localhost.
 - Ingest flow: validate with `core` → store raw → parse → upsert → return `{orderId, totalsReport, unreadableFields, snapshotTargets}`. Parse failure still keeps the raw payload (re-parse later without re-capturing).
@@ -135,6 +137,14 @@ Vertical slice first: T1–T7 give "click in Chrome → order stored on server".
 - Check against 1688: price, quantity, line total match 100% (PRD goal 2); timing for a 50-line order; try re-import and a stopped server.
 - Update `P0-FINDINGS.md` §5 answers (multi-parcel tracking, product link format, old snapshots) and the entrypoint match patterns.
 - **Exit criteria:** see "Done when" at the top; then mark M1 done in `PLAN.md` and start M2.
+
+## Cleanup (folder structure, Dec 11, 2026)
+Done on the M1 branch before T2 code:
+- `apps/extension/lib/` split into `capture/` and `snapshot/` (moves and import fixes only; typecheck and extension build pass).
+- Fixtures moved to `apps/server/test/fixtures/1688/`; `raw/` stays gitignored.
+- Removed `.gitkeep` from folders that now hold files; added `.gitattributes` (LF line endings).
+- `PROJECT-STRUCTURE.md`, `CLAUDE.md`, `CODING-GUIDELINES.md` (naming rules), `TESTING.md`, `SECURITY.md`, `docs/README.md` updated to match.
+- Deferred on purpose: `services/`, `app.ts`, `lib/server/` are created in T6 and T7, not as empty stubs.
 
 ## Risks
 | Risk | Mitigation |
