@@ -1,14 +1,7 @@
-import type { Order, Product } from "@cucbong/core";
+import type { Order, OrderInputs, Product } from "@cucbong/core";
 import { asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { Database } from "./database";
 import { orderLines, orders, products, rawPayloads, settings } from "./schema";
-
-export interface OrderInputs {
-  exchangeRate: number | null;
-  warehouseFeeVnd: number | null;
-  weightGrams: number | null;
-  notes: string | null;
-}
 
 export interface LineTranslation {
   lineId: string;
