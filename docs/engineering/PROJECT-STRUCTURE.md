@@ -57,7 +57,7 @@ cucbong-inbound/
 │  │  │  ├─ index.ts        # entry; placeholder until the Hono app (M1/T6)
 │  │  │  ├─ routes/         # (M1/T6) ingest, orders, settings, export: wiring only
 │  │  │  ├─ services/       # (M1/T6) use cases such as ingest-service; created with T6, not before
-│  │  │  ├─ parsers/1688/   # (M1/T3-T4) raw JSON → core models (ONLY place that knows 1688 formats)
+│  │  │  ├─ parsers/1688/   # raw JSON → core models: order-parser, snapshot-parser, product-merge, links, order-totals (M1/T3-T4 done; ONLY place that knows 1688 formats)
 │  │  │  ├─ db/             # (M1/T5) Drizzle schema, migrations, repositories
 │  │  │  ├─ ai/             # (M1/T9) translator; (M2) SEO writer, default prompts
 │  │  │  └─ excel/          # (M1/T10) 4-sheet workbook builder

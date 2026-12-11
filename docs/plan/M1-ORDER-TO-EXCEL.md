@@ -11,7 +11,7 @@ Out of M1: SEO content and sheet 3 (M2), glossary US-2.3, suggested price US-3.4
 | Cleanup (folder structure) | **Done** (Dec 11, 2026), see "Cleanup" below |
 | T2 Core schemas | **Done** (Dec 11, 2026): 6 schema files, 41 tests green with T1's 3, typecheck clean |
 | T3 Order parser | **Done** (Dec 11, 2026): 25 tests green on `order-1.json` (68 in the repo), typecheck clean |
-| T4 Snapshot parser | **In progress**: tests (26) and `snapshot-1.expected.json` written, waiting for review; parser not written yet |
+| T4 Snapshot parser | **Done** (Dec 11, 2026): 26 tests green (95 in the repo), typecheck clean |
 | T5 Database | Todo |
 | T6 Server API | Todo |
 | T7 Extension to server | Todo |
@@ -76,7 +76,7 @@ Vertical slice first: T1–T7 give "click in Chrome → order stored on server".
 - Variants are **not** taken from the snapshot (only the opened line's variant is there).
 - Merging rule (pure function, tested): order lines give variants; snapshot gives attributes/tiers/images; a product without a snapshot stays valid with `snapshotStatus = "missing"` so one failed snapshot never breaks the order.
 - **Decisions (Dec 11, 2026):** tier prices are CNY in the snapshot, so `priceFen = Math.round(price × 100)`; a product without a snapshot has `name = ""`, `unit = ""`, `minQuantity = 1` and empty lists (the web shows "no snapshot"); with two snapshots of one product the later one wins; `Product` gained `unit` and `minQuantity` (T2 schema and tests amended, approved by the user).
-- Files: `snapshot-parser.ts` (`parseSnapshot` returns `{product, unreadableFields}`), `product-merge.ts` (`buildProducts(order, snapshotProducts)`: one `Product` per distinct `productId` of the order, order of first appearance; snapshots of products not in the order are ignored).
+- Files: `raw-readers.ts` (shared safe readers, also used by the order parser), `snapshot-parser.ts` (`parseSnapshot` returns `{product, unreadableFields}`), `product-merge.ts` (`buildProducts(order, snapshotProducts)`: one `Product` per distinct `productId` of the order, order of first appearance; snapshots of products not in the order are ignored).
 - Fixture note: the masked `order-1.json` and `snapshot-1.json` do not share product ids (masked separately), so merge tests point the snapshot at a product that is in the order.
 - **Done:** tests green; expected file approved.
 

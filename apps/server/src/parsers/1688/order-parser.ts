@@ -1,29 +1,11 @@
 import { orderSchema, type Order, type OrderLine } from "@cucbong/core";
 import { ParseError } from "./parse-error";
+import { isRecord, readText, readWholeNumber, withHttps, type RawRecord } from "./raw-readers";
 
 export interface ParseOrderResult {
   order: Order;
   // 1688 key paths we expected but could not read, for example "carriage" or "orderEntries[0].sourceId".
   unreadableFields: string[];
-}
-
-type RawRecord = Record<string, unknown>;
-
-function isRecord(value: unknown): value is RawRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function readText(source: RawRecord, key: string): string | undefined {
-  const value = source[key];
-  return typeof value === "string" && value !== "" ? value : undefined;
-}
-
-// 1688 sends numbers as strings ("200", "2.0").
-function readWholeNumber(source: RawRecord, key: string): number | undefined {
-  const text = readText(source, key);
-  if (text === undefined) return undefined;
-  const value = Number(text);
-  return Number.isInteger(value) ? value : undefined;
 }
 
 const CHINA_TIME = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/;
@@ -70,8 +52,7 @@ function readLine(entry: RawRecord, index: number, unreadableFields: string[]): 
     unitPriceFen: unitPriceFen!,
     lineTotalFen: lineTotalFen!,
     quantity: quantity!,
-    // 1688 image links start with "//".
-    imageUrl: imageUrl!.startsWith("//") ? `https:${imageUrl}` : imageUrl!,
+    imageUrl: withHttps(imageUrl!),
   };
 }
 
