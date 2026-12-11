@@ -17,3 +17,13 @@ export const settingsResponseSchema = z.object({
 
 export type UpdateSettingsRequest = z.infer<typeof updateSettingsRequestSchema>;
 export type SettingsResponse = z.infer<typeof settingsResponseSchema>;
+
+// PATCH /api/orders/:id: only the fields sent are changed; null clears a field.
+export const updateOrderInputsRequestSchema = z.object({
+  exchangeRate: z.number().positive().nullable().optional(),
+  warehouseFeeVnd: z.number().int().nonnegative().nullable().optional(),
+  weightGrams: z.number().int().nonnegative().nullable().optional(),
+  notes: z.string().nullable().optional(),
+});
+
+export type UpdateOrderInputsRequest = z.infer<typeof updateOrderInputsRequestSchema>;

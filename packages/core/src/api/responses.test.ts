@@ -73,3 +73,16 @@ describe("orderDetailResponseSchema", () => {
     expect(result.warnings).toEqual({ missingFields: [], totalMismatch: null });
   });
 });
+
+describe("orderDetailResponseSchema inputs and translations", () => {
+  it("defaults inputs to nulls and translations to empty", () => {
+    const result = orderDetailResponseSchema.parse({ order, products: [product] });
+    expect(result.inputs).toEqual({ exchangeRate: null, warehouseFeeVnd: null, weightGrams: null, notes: null });
+    expect(result.translations).toEqual({});
+  });
+
+  it("rejects an exchangeRate of 0 in inputs", () => {
+    const inputs = { exchangeRate: 0, warehouseFeeVnd: null, weightGrams: null, notes: null };
+    expect(orderDetailResponseSchema.safeParse({ order, products: [product], inputs }).success).toBe(false);
+  });
+});

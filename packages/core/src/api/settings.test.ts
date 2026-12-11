@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { settingsResponseSchema, updateSettingsRequestSchema } from "./settings";
+import { settingsResponseSchema, updateOrderInputsRequestSchema, updateSettingsRequestSchema } from "./settings";
 
 describe("updateSettingsRequestSchema", () => {
   it("accepts a partial update", () => {
@@ -25,5 +25,17 @@ describe("settingsResponseSchema", () => {
   it("strips a full aiKey if someone adds it", () => {
     const parsed = settingsResponseSchema.parse({ ...response, aiKey: "sk-test-full-secret" });
     expect(parsed).not.toHaveProperty("aiKey");
+  });
+});
+
+describe("updateOrderInputsRequestSchema", () => {
+  it("accepts a partial update and null to clear a field", () => {
+    expect(updateOrderInputsRequestSchema.safeParse({ warehouseFeeVnd: 50000 }).success).toBe(true);
+    expect(updateOrderInputsRequestSchema.safeParse({ notes: null }).success).toBe(true);
+  });
+
+  it("rejects a negative weight and an exchangeRate of 0", () => {
+    expect(updateOrderInputsRequestSchema.safeParse({ weightGrams: -1 }).success).toBe(false);
+    expect(updateOrderInputsRequestSchema.safeParse({ exchangeRate: 0 }).success).toBe(false);
   });
 });
