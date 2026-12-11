@@ -10,7 +10,8 @@
       button { padding: 6px 10px; cursor: pointer; }
       #status { color: #666; margin-bottom: 8px; }
       h2 { font-size: 13px; margin: 12px 0 6px; }
-      #snapshot-status { margin-bottom: 8px; }
+      #snapshot-status, #server-status { margin-bottom: 8px; }
+      #server-status.bad { color: #b00020; }
       #snapshot-status.alert { color: #b00020; font-weight: 600; }
       #list { max-height: 360px; overflow: auto; border: 1px solid #ddd; }
       .row { display: flex; gap: 8px; padding: 4px 6px; border-bottom: 1px solid #eee; }
@@ -19,7 +20,19 @@
     </style>
   </head>
   <body>
-    <h1>Cục Bông Inbound (spike)</h1>
+    <h1>Cục Bông Inbound</h1>
+    <h2>Máy chủ</h2>
+    <div id="server-status"></div>
+    <div class="bar">
+      <input id="server-url" placeholder="http://localhost:5688" size="22" />
+      <input id="server-token" placeholder="Mã ghép nối (xem ở trang Cài đặt)" size="30" type="password" />
+      <button id="server-save">Lưu</button>
+    </div>
+    <div id="unsent" hidden>
+      <span id="unsent-text"></span>
+      <button id="unsent-retry">Gửi lại</button>
+    </div>
+    <h2>Đơn hàng</h2>
     <div class="bar">
       <button id="refresh">Làm mới</button>
       <button id="download">Tải tất cả (JSON)</button>
@@ -30,7 +43,7 @@
     <h2>Snapshot sản phẩm</h2>
     <div id="snapshot-status"></div>
     <div class="bar">
-      <button id="snap-start">Lấy snapshot của đơn này</button>
+      <button id="snap-start">Gửi đơn này lên máy chủ và lấy snapshot</button>
       <button id="snap-resume" hidden>Tiếp tục</button>
       <button id="snap-skip" hidden>Bỏ qua mục này</button>
       <button id="snap-stop" hidden>Dừng</button>

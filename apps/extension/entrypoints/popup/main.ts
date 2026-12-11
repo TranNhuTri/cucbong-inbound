@@ -3,7 +3,9 @@ import { isOrderUrl } from "../../lib/capture/capture-filter";
 import type { BackgroundRequest, EntriesResponse, PopupRequest } from "../../lib/messages";
 import { isBusy, progress, type QueueState } from "../../lib/snapshot/snapshot-queue";
 import { clearResults, loadResults, loadState, onSnapshotChange } from "../../lib/snapshot/snapshot-storage";
-import { pickSnapshotTargets } from "../../lib/snapshot/snapshot-targets";
+import { checkConnection, sendToServer } from "../../lib/server/server-client";
+import { loadServerSettings, saveServerSettings } from "../../lib/server/server-settings";
+import { countUnsent, onUnsentChange, retryUnsent } from "../../lib/server/unsent-queue";
 
 const statusEl = document.getElementById("status")!;
 const listEl = document.getElementById("list")!;
@@ -106,14 +108,27 @@ function sendBackground(req: BackgroundRequest) {
   return browser.runtime.sendMessage(req);
 }
 
+// Sends the captured order to the server, then opens the snapshot pages the server asks for.
 async function startSnapshots() {
   const order = current?.entries.find((e) => isOrderUrl(e.url));
-  const targets = order ? pickSnapshotTargets(order.body) : [];
-  if (targets.length === 0) {
+  if (!order || !current) {
     snapStatusEl.textContent = "Chưa có dữ liệu đơn hàng. Mở trang chi tiết đơn, tải lại trang rồi bấm Làm mới.";
     return;
   }
-  await sendBackground({ type: "snapshot-start", targets });
+  snapStatusEl.textContent = "Đang gửi đơn lên máy chủ...";
+  const result = await sendToServer("order", order, current.pageUrl);
+  if (!result.ok) {
+    snapStatusEl.textContent = result.error; // the captured entries stay here, nothing is lost
+    return;
+  }
+  if (result.response.type !== "order") return;
+  const { warnings, snapshotTargets, lineCount } = result.response;
+  const notes = [`Đã lưu đơn (${lineCount} dòng).`];
+  if (warnings.totalMismatch) notes.push("Cảnh báo: tổng tiền không khớp.");
+  if (warnings.missingFields.length) notes.push(`Không đọc được: ${warnings.missingFields.join(", ")}.`);
+  if (snapshotTargets.length === 0) notes.push("Mọi sản phẩm đã có snapshot.");
+  snapStatusEl.textContent = notes.join(" ");
+  if (snapshotTargets.length > 0) await sendBackground({ type: "snapshot-start", targets: snapshotTargets });
 }
 
 snapButtons.start.addEventListener("click", startSnapshots);
@@ -137,5 +152,39 @@ document.getElementById("clear")!.addEventListener("click", async () => {
   await refresh();
 });
 
+// ---- server connection ----
+const serverStatusEl = document.getElementById("server-status")!;
+const serverUrlEl = document.getElementById("server-url") as HTMLInputElement;
+const serverTokenEl = document.getElementById("server-token") as HTMLInputElement;
+const unsentEl = document.getElementById("unsent")!;
+const unsentTextEl = document.getElementById("unsent-text")!;
+
+async function renderServer() {
+  const settings = await loadServerSettings();
+  serverUrlEl.value = settings.serverUrl;
+  serverTokenEl.value = settings.token;
+  const { connected, message } = await checkConnection();
+  serverStatusEl.textContent = connected && !settings.token ? "Đã kết nối, nhưng chưa có mã ghép nối." : message;
+  serverStatusEl.classList.toggle("bad", !connected || !settings.token);
+}
+
+async function renderUnsent() {
+  const count = await countUnsent();
+  unsentEl.hidden = count === 0;
+  unsentTextEl.textContent = `${count} snapshot chưa gửi được lên máy chủ. `;
+}
+
+document.getElementById("server-save")!.addEventListener("click", async () => {
+  await saveServerSettings({ serverUrl: serverUrlEl.value.trim().replace(/\/$/, ""), token: serverTokenEl.value.trim() });
+  await renderServer();
+});
+document.getElementById("unsent-retry")!.addEventListener("click", async () => {
+  await retryUnsent();
+  await renderUnsent();
+});
+onUnsentChange(renderUnsent);
+
 refresh();
 renderSnapshot();
+renderServer();
+renderUnsent();

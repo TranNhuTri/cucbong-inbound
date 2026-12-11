@@ -85,15 +85,19 @@ export class SnapshotRunner {
     });
   }
 
-  /** A snapshot tab captured its `view` response. Also accepted while waiting: the user solved the captcha. */
-  onCaptured(tabId: number | undefined, entry: CapturedEntry): Promise<void> {
+  /**
+   * A snapshot tab captured its `view` response. Also accepted while waiting: the user solved the captcha.
+   * Returns the entry id when the response belonged to the running job (the caller then sends it to the server).
+   */
+  onCaptured(tabId: number | undefined, entry: CapturedEntry): Promise<string | null> {
     return this.serial(async () => {
       const state = await loadState();
       const item = activeItem(state);
-      if (!item || !isBusy(state) || state.tabId !== tabId) return;
+      if (!item || !isBusy(state) || state.tabId !== tabId) return null;
       await saveResult(item.entryId, entry);
       await this.closeTab(tabId ?? null);
       await this.commit(completeActive(state, "done", Date.now() + jitterDelayMs()));
+      return item.entryId;
     });
   }
 

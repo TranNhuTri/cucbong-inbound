@@ -1,4 +1,5 @@
 import type { BackgroundRequest } from "../lib/messages";
+import { sendSnapshot } from "../lib/server/unsent-queue";
 import { SnapshotRunner, WATCHDOG_ALARM } from "../lib/snapshot/snapshot-runner";
 
 // Wiring only: the snapshot loop lives in lib/snapshot-runner.ts (PROJECT-STRUCTURE.md §8).
@@ -16,7 +17,11 @@ export default defineBackground(() => {
     "snapshot-resume": async () => runner.resume(),
     "snapshot-skip": async () => runner.skip(),
     "snapshot-stop": async () => runner.stop(),
-    "snapshot-captured": async (req, tabId) => runner.onCaptured(tabId, req.entry),
+    "snapshot-captured": async (req, tabId) => {
+      const entryId = await runner.onCaptured(tabId, req.entry);
+      // Sent as soon as it arrives; if the server is down it waits in the unsent queue.
+      if (entryId) await sendSnapshot(entryId, req.entry);
+    },
     "captcha-detected": async (_req, tabId) => runner.onCaptcha(tabId),
     "job-tab-check": (_req, tabId) => runner.isJobTab(tabId),
   };
