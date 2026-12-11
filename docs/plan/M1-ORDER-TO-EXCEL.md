@@ -11,7 +11,7 @@ Out of M1: SEO content and sheet 3 (M2), glossary US-2.3, suggested price US-3.4
 | Cleanup (folder structure) | **Done** (Dec 11, 2026), see "Cleanup" below |
 | T2 Core schemas | **Done** (Dec 11, 2026): 6 schema files, 41 tests green with T1's 3, typecheck clean |
 | T3 Order parser | **Done** (Dec 11, 2026): 25 tests green on `order-1.json` (68 in the repo), typecheck clean |
-| T4 Snapshot parser | Todo |
+| T4 Snapshot parser | **In progress**: tests (26) and `snapshot-1.expected.json` written, waiting for review; parser not written yet |
 | T5 Database | Todo |
 | T6 Server API | Todo |
 | T7 Extension to server | Todo |
@@ -52,7 +52,7 @@ Vertical slice first: T1–T7 give "click in Chrome → order stored on server".
 ### T2. Core schemas (TDD)
 **Summary:** types live only in `packages/core`, derived with `z.infer`.
 - Naming (approved with the tests): clear common words, unit in the name. Money fields end in `Fen` (integer CNY fen, convert at the edge); quantity is a whole number; dates are ISO strings; `productId` (not `sourceId`), `lineId`, `type`, `rawData`, `pageUrl`, `receivedAt`.
-- `models/`: `money.ts` (`moneySchema`), `order.ts` (`Order`: `orderId`, `paidAt`, optional `trackingNumber`, `shippingFeeFen`, `discountFen`, `totalPaidFen`, non-empty `lines`; `OrderLine`: `lineId`, `productId`, `name`, `variant`, `unitPriceFen`, `lineTotalFen`, `quantity`, `imageUrl`), `product.ts` (`Product`: `productId`, `name`, `attributes[{name,value}]`, `priceTiers[{start,end,priceFen}]` with `end: 0` = open, `images`, `categoryIds`, `snapshotStatus: found | missing`).
+- `models/`: `money.ts` (`moneySchema`), `order.ts` (`Order`: `orderId`, `paidAt`, optional `trackingNumber`, `shippingFeeFen`, `discountFen`, `totalPaidFen`, non-empty `lines`; `OrderLine`: `lineId`, `productId`, `name`, `variant`, `unitPriceFen`, `lineTotalFen`, `quantity`, `imageUrl`), `product.ts` (`Product`: `productId`, `name`, `unit`, `minQuantity` (whole number ≥ 1), `attributes[{name,value}]`, `priceTiers[{start,end,priceFen}]` with `end: 0` = open, `images`, `categoryIds`, `snapshotStatus: found | missing`).
 - `api/`: `ingest.ts` (`{ type: order | snapshot, rawData: object, pageUrl, receivedAt }`), `responses.ts` (`HealthResponse`, order list `{orders:[…]}`, order detail `{order, products, warnings}` with `warnings = { missingFields, totalMismatch | null }`), `settings.ts` (update request: partial `aiKey`, `exchangeRate` > 0, `profitMargin` ≥ 0 as a ratio; response: only `aiKeyHint`, `hasAiKey`, `exchangeRate`, `profitMargin`, never the full key).
 - Implemented in `packages/core/src` and exported from `index.ts`; `zod` is a dependency of `core`.
 - Tests (`*.test.ts` next to each schema): accept valid, reject invalid (missing id, negative money, unknown `type`).
@@ -75,6 +75,9 @@ Vertical slice first: T1–T7 give "click in Chrome → order stored on server".
 - `parseSnapshot(raw)` → `Product` (name, `featureAttribute[]`, price tiers with `end: 0` = open, category IDs, images). `productInfo.detail` is ignored on purpose.
 - Variants are **not** taken from the snapshot (only the opened line's variant is there).
 - Merging rule (pure function, tested): order lines give variants; snapshot gives attributes/tiers/images; a product without a snapshot stays valid with `snapshotStatus = "missing"` so one failed snapshot never breaks the order.
+- **Decisions (Dec 11, 2026):** tier prices are CNY in the snapshot, so `priceFen = Math.round(price × 100)`; a product without a snapshot has `name = ""`, `unit = ""`, `minQuantity = 1` and empty lists (the web shows "no snapshot"); with two snapshots of one product the later one wins; `Product` gained `unit` and `minQuantity` (T2 schema and tests amended, approved by the user).
+- Files: `snapshot-parser.ts` (`parseSnapshot` returns `{product, unreadableFields}`), `product-merge.ts` (`buildProducts(order, snapshotProducts)`: one `Product` per distinct `productId` of the order, order of first appearance; snapshots of products not in the order are ignored).
+- Fixture note: the masked `order-1.json` and `snapshot-1.json` do not share product ids (masked separately), so merge tests point the snapshot at a product that is in the order.
 - **Done:** tests green; expected file approved.
 
 ### T5. Database

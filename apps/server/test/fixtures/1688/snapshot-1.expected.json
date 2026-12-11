@@ -1,0 +1,87 @@
+{
+  "product": {
+    "productId": "1000000000001",
+    "name": "模拟文本37",
+    "unit": "模拟文本7",
+    "minQuantity": 1,
+    "attributes": [
+      {
+        "name": "模拟文本10",
+        "value": "模拟文本11"
+      },
+      {
+        "name": "模拟文本12",
+        "value": "模拟文本13"
+      },
+      {
+        "name": "模拟文本14",
+        "value": "模拟文本15"
+      },
+      {
+        "name": "模拟文本16",
+        "value": "模拟文本17"
+      },
+      {
+        "name": "模拟文本18",
+        "value": "模拟文本19"
+      },
+      {
+        "name": "模拟文本20",
+        "value": "模拟文本21"
+      },
+      {
+        "name": "模拟文本22",
+        "value": "模拟文本23"
+      },
+      {
+        "name": "模拟文本24",
+        "value": "模拟文本19"
+      },
+      {
+        "name": "模拟文本25",
+        "value": "模拟文本26"
+      },
+      {
+        "name": "模拟文本27",
+        "value": "模拟文本28"
+      },
+      {
+        "name": "模拟文本29",
+        "value": "模拟文本30"
+      },
+      {
+        "name": "模拟文本31",
+        "value": "模拟文本32"
+      },
+      {
+        "name": "模拟文本33",
+        "value": "模拟文本34"
+      },
+      {
+        "name": "模拟文本35",
+        "value": "模拟文本36"
+      }
+    ],
+    "priceTiers": [
+      {
+        "start": 1,
+        "end": 639,
+        "priceFen": 200
+      },
+      {
+        "start": 640,
+        "end": 0,
+        "priceFen": 150
+      }
+    ],
+    "images": [
+      "https://example.invalid/mock-17.jpg"
+    ],
+    "categoryIds": [
+      "201547801",
+      "10287",
+      "125752001"
+    ],
+    "snapshotStatus": "found"
+  }
+}

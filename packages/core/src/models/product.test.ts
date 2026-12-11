@@ -4,6 +4,8 @@ import { productSchema } from "./product";
 const foundProduct = {
   productId: "product-1",
   name: "Test product",
+  unit: "piece",
+  minQuantity: 2,
   attributes: [{ name: "Material", value: "Cotton" }],
   priceTiers: [
     { start: 2, end: 9, priceFen: 1500 },
@@ -28,7 +30,9 @@ describe("productSchema", () => {
     // One failed snapshot must never break the whole order.
     const missing = {
       productId: "product-2",
-      name: "Name from the order",
+      name: "",
+      unit: "",
+      minQuantity: 1,
       attributes: [],
       priceTiers: [],
       images: [],
@@ -40,6 +44,19 @@ describe("productSchema", () => {
 
   it("rejects an unknown snapshotStatus", () => {
     expect(productSchema.safeParse({ ...foundProduct, snapshotStatus: "pending" }).success).toBe(false);
+  });
+
+  it("rejects a minQuantity that is 0, negative or has decimals", () => {
+    for (const minQuantity of [0, -1, 1.5]) {
+      expect(productSchema.safeParse({ ...foundProduct, minQuantity }).success).toBe(false);
+    }
+  });
+
+  it("rejects a product without unit or minQuantity", () => {
+    const { unit: _unit, ...withoutUnit } = foundProduct;
+    const { minQuantity: _minQuantity, ...withoutMinQuantity } = foundProduct;
+    expect(productSchema.safeParse(withoutUnit).success).toBe(false);
+    expect(productSchema.safeParse(withoutMinQuantity).success).toBe(false);
   });
 
   it("rejects a product without productId", () => {

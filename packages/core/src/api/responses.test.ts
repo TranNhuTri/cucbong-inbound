@@ -25,6 +25,8 @@ const order = {
 const product = {
   productId: "product-1",
   name: "Test product",
+  unit: "piece",
+  minQuantity: 1,
   attributes: [],
   priceTiers: [],
   images: [],

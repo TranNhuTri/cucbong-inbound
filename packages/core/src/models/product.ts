@@ -4,6 +4,9 @@ import { moneySchema } from "./money";
 export const productSchema = z.object({
   productId: z.string().min(1),
   name: z.string(),
+  // Selling unit (for example "piece") and the smallest quantity 1688 sells; both come from the snapshot.
+  unit: z.string(),
+  minQuantity: z.number().int().positive(),
   attributes: z.array(z.object({ name: z.string(), value: z.string() })),
   // end = 0 means the tier has no upper limit.
   priceTiers: z.array(
