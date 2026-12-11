@@ -15,7 +15,9 @@ Parent: `PLAN.md`. Purpose: learn the real 1688 data. Throwaway-quality code is 
 | T4 snapshot check | **Done, tested in Chrome (Dec 11).** Loop built in the background worker (random 2–4.5 s delay, captcha pause); manual test steps passed. Remaining small points listed in T4 summary |
 | T5 fixtures | Done: whitelist mock script, `order-1.json` + `snapshot-1.json` generated and reviewed clean |
 | T6 SEO prompts | **Dropped from P0** (Dec 11, 2026): prompt tuning belongs to M2 (SEO content), where it is tested in the real app |
-| T7 findings | Done, waiting for user review: `P0-FINDINGS.md` finalized (exit criteria check + M1 handoff added) |
+| T7 findings | Done: `P0-FINDINGS.md` finalized (exit criteria check + M1 handoff added) |
+
+**P0 approved by the user on Dec 11, 2026.** Next: `M1-ORDER-TO-EXCEL.md`.
 
 Decision: product description is not fetched; only specs/attributes feed the AI. Description quality is a later-phase concern.
 
@@ -64,7 +66,7 @@ Claude never opens 1688.com or reads `fixtures/raw/` (`SECURITY.md`).
 
 ### T5. Fixtures
 - Raw samples go to `apps/server/test/fixtures/raw/` (gitignored).
-- User runs `node scripts/mask-fixture.mjs <raw file> apps/server/test/fixtures/<name>.json` (e.g. `order-multi-variant.json`). The script keeps only the Chinese order API and snapshot `view`, uses a **whitelist**: every value becomes a fake of the same shape (digit ids keep their length, timestamps stay timestamps, CJK stays CJK, URLs become `example.invalid`), same original gives the same fake, and only booleans, small numbers, prices and the enum values in `KEEP_KEYS` stay real. It strips URL query strings, refuses to write if a phone/email-like string remains, and prints key paths only (never values).
+- User runs `node scripts/mask-fixture.mjs <raw file> apps/server/test/fixtures/1688/<name>.json` (e.g. `order-multi-variant.json`). The script keeps only the Chinese order API and snapshot `view`, uses a **whitelist**: every value becomes a fake of the same shape (digit ids keep their length, timestamps stay timestamps, CJK stays CJK, URLs become `example.invalid`), same original gives the same fake, and only booleans, small numbers, prices and the enum values in `KEEP_KEYS` stay real. It strips URL query strings, refuses to write if a phone/email-like string remains, and prints key paths only (never values).
 - Fix the script (not the output by hand) when the report shows something; rerun until the report is clean.
 - Claude reviews the mock files for leftovers before commit. Reviewed Dec 11: `order-1.json` and `snapshot-1.json` clean.
 - Decision (Dec 11): fixtures keep structure and formats only; AI quality is tested by hand in M2.

@@ -1,12 +1,12 @@
 # P0 findings
 
-Dec 11, 2026 · Status: **final, waiting for the user's review** (T7). Based on 1 order (32 lines, 9 products) and 1 snapshot; the field map was re-checked against the committed mock fixtures `order-1.json` / `snapshot-1.json`. More orders can only add edge cases, not change the design. No personal data here; raw values stay in `apps/server/test/fixtures/raw/` (gitignored).
+Dec 11, 2026 · Status: **final, approved by the user on Dec 11, 2026**. Based on 1 order (32 lines, 9 products) and 1 snapshot; the field map was re-checked against the committed mock fixtures `order-1.json` / `snapshot-1.json`. More orders can only add edge cases, not change the design. No personal data here; raw values stay in `apps/server/test/fixtures/raw/` (gitignored).
 
 ## 1. How 1688 serves the data
 - Pages call signed **mtop** APIs on `h5api.m.1688.com`. Responses use an envelope with `ret: ["SUCCESS::..."]`; failures (e.g. `ORDER_DATA_ERROR`) must be ignored.
 - The extension only observes: a MAIN-world script wraps `fetch` / `XMLHttpRequest`. It never sends its own requests.
 
-## 2. APIs worth capturing (allowlist in `apps/extension/lib/capture-filter.ts`)
+## 2. APIs worth capturing (allowlist in `apps/extension/lib/capture/capture-filter.ts`)
 | API (path contains) | Holds | Notes |
 | --- | --- | --- |
 | `com.alibaba.shared.trade.service.mtoporderservice.queryorder` | Order + lines, Chinese original | **Preferred** by the parser |

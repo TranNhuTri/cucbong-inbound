@@ -1,6 +1,6 @@
-import { isBlockedBody, isSuccessBody, isWantedUrl } from "../lib/capture-filter";
+import { isBlockedBody, isSuccessBody, isWantedUrl } from "../lib/capture/capture-filter";
 import { HOOK_SOURCE, type HookMessage } from "../lib/messages";
-import { observeFetch, observeXhr, type ObservedResponse } from "../lib/network-observer";
+import { observeFetch, observeXhr, type ObservedResponse } from "../lib/capture/network-observer";
 
 // P0/T2: runs in the page's own JS world so it can observe fetch / XHR.
 // Wiring only: what to observe lives in lib/network-observer.ts, what to keep in lib/capture-filter.ts.

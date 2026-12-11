@@ -1,0 +1,51 @@
+import { z } from "zod";
+import { moneySchema } from "../models/money";
+import { orderSchema } from "../models/order";
+import { productSchema } from "../models/product";
+
+export const healthResponseSchema = z.object({
+  ok: z.literal(true),
+  version: z.string().min(1),
+});
+
+export const orderListResponseSchema = z.object({
+  orders: z.array(
+    z.object({
+      orderId: z.string().min(1),
+      paidAt: z.iso.datetime(),
+      lineCount: z.number().int().nonnegative(),
+      totalPaidFen: moneySchema,
+    }),
+  ),
+});
+
+export const warningsSchema = z.object({
+  missingFields: z.array(z.string()),
+  totalMismatch: z.object({ expectedFen: moneySchema, actualFen: moneySchema }).nullable(),
+});
+
+// Fields the user fills in on the order page (null = not filled yet).
+export const orderInputsSchema = z.object({
+  exchangeRate: z.number().positive().nullable(),
+  warehouseFeeVnd: z.number().int().nonnegative().nullable(),
+  weightGrams: z.number().int().nonnegative().nullable(),
+  notes: z.string().nullable(),
+});
+
+const emptyInputs = { exchangeRate: null, warehouseFeeVnd: null, weightGrams: null, notes: null };
+
+export const orderDetailResponseSchema = z.object({
+  order: orderSchema,
+  products: z.array(productSchema),
+  inputs: orderInputsSchema.default(emptyInputs),
+  // Vietnamese text per lineId, null until the order is translated.
+  translations: z
+    .record(z.string(), z.object({ nameVi: z.string().nullable(), variantVi: z.string().nullable() }))
+    .default({}),
+  warnings: warningsSchema.default({ missingFields: [], totalMismatch: null }),
+});
+
+export type OrderInputs = z.infer<typeof orderInputsSchema>;
+export type HealthResponse = z.infer<typeof healthResponseSchema>;
+export type OrderListResponse = z.infer<typeof orderListResponseSchema>;
+export type OrderDetailResponse = z.infer<typeof orderDetailResponseSchema>;

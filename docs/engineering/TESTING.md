@@ -1,6 +1,6 @@
 # Testing
 
-Status: draft. Test runner and details are finalized at M1, once real fixtures exist (see `P0-SPIKE.md` T5).
+Status: Vitest set up at M1/T1; details below are in use.
 
 ## Scope
 
@@ -22,7 +22,7 @@ Status: draft. Test runner and details are finalized at M1, once real fixtures e
 
 - Generated from real captures by `scripts/mask-fixture.mjs` (whitelist): structure and value formats are real, every value is mocked except enums the parser needs. Never hand-written payloads. AI output quality is tested by hand, not with fixtures.
 - Raw samples live in `apps/server/test/fixtures/raw/` (gitignored). Claude never reads them.
-- Mock fixtures live in `apps/server/test/fixtures/`, e.g. `order-multi-variant.json`.
+- Mock fixtures live in `apps/server/test/fixtures/1688/`, e.g. `order-multi-variant.json`.
 - Each fixture has an expected-output file (e.g. `order-multi-variant.expected.json`) written or approved by the user.
 
 ## Workflow
@@ -33,8 +33,13 @@ Status: draft. Test runner and details are finalized at M1, once real fixtures e
 4. If a test fails, fix the code, not the test. If the test seems wrong, ask the user; do not change it silently.
 5. When 1688 changes its format, add a new mock fixture first, then fix the parser.
 
-## Open items (decide at M1)
+## Setup (decided at M1/T1, Dec 11, 2026)
 
-- Test runner (likely Vitest, to match the TypeScript monorepo).
-- Where shared test helpers live.
+- Runner: Vitest 5, one root `vitest.config.ts`; `pnpm test` runs every `*.test.ts` in `packages/*/src`, `apps/server/src` and `apps/server/test`. The extension has no tests (verified by running).
+- Typecheck: `pnpm typecheck` runs `tsc --noEmit` in each package; shared `tsconfig.base.json` (strict, `noUncheckedIndexedAccess`, unused checks).
+- Server tests: repository and services run on an in-memory database (`openDatabase(":memory:")`); routes are called through `app.request(...)` (no network); the AI is replaced by a fake `Translator`; the Excel builder is read back with ExcelJS. Real AI calls and opening the file in Excel are checked by hand.
+- Shared test helpers: `apps/server/test/helpers/fixtures.ts` (loads fixtures, returns a fresh copy per call so tests can edit it). Extract to a shared place only if a second package needs it.
+
+## Open items
+
 - Whether to add a CI check.

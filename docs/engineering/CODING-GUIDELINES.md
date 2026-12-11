@@ -24,11 +24,11 @@ Dependency direction: apps -> `core`; never the reverse; extension and web never
 
 | Situation | Pattern | Example |
 | --- | --- | --- |
-| React to events without coupling to the source | **Observer / listener callback** | `lib/network-observer.ts` (`observeFetch(listener)`) |
+| React to events without coupling to the source | **Observer / listener callback** | `lib/capture/network-observer.ts` (`observeFetch(listener)`) |
 | Many variants of a message/type, each needs handling | **Handler map keyed by discriminant** with an exhaustive mapped type, so a new variant fails to compile until handled | `handlers` in `order.content.ts` |
 | Several interchangeable implementations (AI provider, 1688 response version, export format) | **Strategy**: one interface in `core`/module, implementations registered in a map; callers depend on the interface | AI layer, parsers per API version |
 | External service (DB, AI, 1688 capture) | **Port + adapter**: define a small interface, keep the vendor SDK inside one adapter file | `ai/`, `db/` repositories |
-| Stateful buffer or cache | Small **class/store with a narrow API** instead of a shared mutable array | `lib/capture-store.ts` |
+| Stateful buffer or cache | Small **class/store with a narrow API** instead of a shared mutable array | `lib/capture/capture-store.ts` |
 | Complex object assembly (Excel workbook, prompts) | **Builder**: one function per sheet/section, composed by a top-level builder | `excel/` |
 | Cross-cutting rules (retry, delay, captcha stop) | **Decorator / higher-order function** around the action | snapshot loop |
 
@@ -41,6 +41,9 @@ Do not add a pattern for a single use. Three similar lines beat a premature abst
 - Prefer pure functions and `const`. Inject time/randomness (`now = new Date()`) so tests are deterministic.
 - Functions do one thing and stay short (about 30 lines). Extract when a function needs a comment to explain a block.
 - Names: files `kebab-case.ts`; identifiers in English; UI strings in Vietnamese and kept in one place per screen so they are easy to change.
+- Naming must be clear and use common words: say what the thing is, not how it is stored or what 1688 calls it (`productId`, not `sourceId`; `rawData`, not `payload`; `type`, not `kind`; `exchangeRate`, not `defaultRate`).
+- Put the unit in the name when a number has one (`unitPriceFen`, `delayMs`). Booleans read as a question (`hasAiKey`, `isBlocked`). Avoid abbreviations and jargon unless every reader knows them.
+- Keep a flat folder under about 8 files; past that, group by feature. Do not create empty folders or `.gitkeep` ahead of time.
 - Comments explain **why** (constraints, 1688 quirks, security), never what. Delete dead code and commented-out code; git has history.
 - No unused exports, params, files or `.gitkeep` in folders that already have files.
 - Errors: fail loudly with context at boundaries; swallow only where breaking the host page is worse (the MAIN-world hook), and say why in a comment.

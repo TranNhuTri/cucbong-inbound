@@ -1,0 +1,29 @@
+import { z } from "zod";
+
+export const updateSettingsRequestSchema = z.object({
+  aiKey: z.string().min(1).optional(),
+  exchangeRate: z.number().positive().optional(),
+  // Ratio: 0.3 means 30%.
+  profitMargin: z.number().nonnegative().optional(),
+});
+
+// The full AI key is never sent back; the UI only gets a short hint.
+export const settingsResponseSchema = z.object({
+  aiKeyHint: z.string().nullable(),
+  hasAiKey: z.boolean(),
+  exchangeRate: z.number().positive(),
+  profitMargin: z.number().nonnegative(),
+});
+
+export type UpdateSettingsRequest = z.infer<typeof updateSettingsRequestSchema>;
+export type SettingsResponse = z.infer<typeof settingsResponseSchema>;
+
+// PATCH /api/orders/:id: only the fields sent are changed; null clears a field.
+export const updateOrderInputsRequestSchema = z.object({
+  exchangeRate: z.number().positive().nullable().optional(),
+  warehouseFeeVnd: z.number().int().nonnegative().nullable().optional(),
+  weightGrams: z.number().int().nonnegative().nullable().optional(),
+  notes: z.string().nullable().optional(),
+});
+
+export type UpdateOrderInputsRequest = z.infer<typeof updateOrderInputsRequestSchema>;
