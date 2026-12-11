@@ -14,6 +14,8 @@ export const orderLineSchema = z.object({
 
 export const orderSchema = z.object({
   orderId: z.string().min(1),
+  sellerName: z.string().min(1).optional(),
+  createdAt: z.iso.datetime(),
   paidAt: z.iso.datetime(),
   trackingNumber: z.string().min(1).optional(),
   shippingFeeFen: moneySchema,

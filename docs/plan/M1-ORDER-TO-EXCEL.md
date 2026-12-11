@@ -10,7 +10,7 @@ Out of M1: SEO content and sheet 3 (M2), glossary US-2.3, suggested price US-3.4
 | T1 Tooling | **Done** (Dec 11, 2026) |
 | Cleanup (folder structure) | **Done** (Dec 11, 2026), see "Cleanup" below |
 | T2 Core schemas | **Done** (Dec 11, 2026): 6 schema files, 41 tests green with T1's 3, typecheck clean |
-| T3 Order parser | Todo |
+| T3 Order parser | **In progress**: tests (25) and `order-1.expected.json` written, waiting for review; parser not written yet |
 | T4 Snapshot parser | Todo |
 | T5 Database | Todo |
 | T6 Server API | Todo |
@@ -65,6 +65,8 @@ Vertical slice first: T1–T7 give "click in Chrome → order stored on server".
 - Rules: fen ÷ 100; quantity `"2.0"` → 2; image `//` → `https:`; dates `YYYY-MM-DD HH:mm:ss`; discount = `allPromotionFee`; tracking = `logistics.billNo`; variants from `orderEntries[].specInfoModel.specItems`; `ret` not `SUCCESS::` is rejected before parsing.
 - Product link and snapshot link each in **one function** (`buildProductUrl(productId)`, `buildSnapshotUrl(entryId)`), because the product link format is unverified.
 - Totals check as a separate pure function: `Σ amount = sumProductPayment` and `sumPayment = sumProductPayment + carriage − allPromotionFee` (23270 + 2200 − 100 = 25370 on the fixture). Returns a mismatch report, never blocks (US-1.4).
+- **Decisions (Dec 11, 2026):** `gmtPayment`/`gmtCreate` are China time (UTC+8), converted to UTC ISO; money from the order API is already fen, kept as is; the parser does not check `ret` (the extension's `capture-filter` already does, and the masked fixture's `ret` is fake), it only requires `data.model`; `variant` = `"specName: specValue"` joined by `", "`; `Order` gets `sellerName` and `createdAt` (T2 schemas and tests amended, needs user approval).
+- Files: `order-parser.ts` (`parseOrder`), `parse-error.ts`, `links.ts` (`buildSnapshotUrl`, `buildProductUrl`), `order-totals.ts` (`checkOrderTotals(order)` returns `{expectedFen, actualFen}` or `null`, expected = Σ lines + shipping − discount); `unreadableFields` use 1688 key paths such as `carriage` or `orderEntries[0].sourceId`. Test helper: `apps/server/test/helpers/fixtures.ts`. `core` amended in T2: `Order` gained `createdAt` (required) and `sellerName` (optional).
 - Workflow: Claude proposes tests + `order-1.expected.json` → **user approves** → code. Never edit a test to pass.
 - **Done:** all tests green on `order-1.json`; ingesting a payload with a changed key reports the missing field instead of crashing.
 

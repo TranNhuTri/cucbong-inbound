@@ -14,6 +14,8 @@ const validLine = {
 
 const validOrder = {
   orderId: "order-1",
+  sellerName: "Test seller",
+  createdAt: "2026-12-10T08:00:00Z",
   paidAt: "2026-12-11T10:00:00Z",
   trackingNumber: "SF0001",
   shippingFeeFen: 2200,
@@ -74,6 +76,17 @@ describe("orderSchema", () => {
     expect(orderSchema.safeParse({ ...validOrder, shippingFeeFen: -1 }).success).toBe(false);
     expect(orderSchema.safeParse({ ...validOrder, discountFen: -1 }).success).toBe(false);
     expect(orderSchema.safeParse({ ...validOrder, totalPaidFen: -1 }).success).toBe(false);
+  });
+
+  it("rejects an order without createdAt, or with a createdAt that is not a valid date", () => {
+    const { createdAt: _createdAt, ...withoutCreatedAt } = validOrder;
+    expect(orderSchema.safeParse(withoutCreatedAt).success).toBe(false);
+    expect(orderSchema.safeParse({ ...validOrder, createdAt: "2026-12-10 08:00:00" }).success).toBe(false);
+  });
+
+  it("accepts an order without sellerName", () => {
+    const { sellerName: _sellerName, ...withoutSeller } = validOrder;
+    expect(orderSchema.safeParse(withoutSeller).success).toBe(true);
   });
 
   it("rejects a paidAt that is not a valid date", () => {

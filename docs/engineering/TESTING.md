@@ -37,7 +37,7 @@ Status: Vitest set up at M1/T1; details below are in use.
 
 - Runner: Vitest 5, one root `vitest.config.ts`; `pnpm test` runs every `*.test.ts` in `packages/*/src`, `apps/server/src` and `apps/server/test`. The extension has no tests (verified by running).
 - Typecheck: `pnpm typecheck` runs `tsc --noEmit` in each package; shared `tsconfig.base.json` (strict, `noUncheckedIndexedAccess`, unused checks).
-- Shared test helpers: none yet. When the parser tests need a fixture loader, put it in `apps/server/test/helpers/`; extract to a shared place only if a second package needs it.
+- Shared test helpers: `apps/server/test/helpers/fixtures.ts` (loads fixtures, returns a fresh copy per call so tests can edit it). Extract to a shared place only if a second package needs it.
 
 ## Open items
 

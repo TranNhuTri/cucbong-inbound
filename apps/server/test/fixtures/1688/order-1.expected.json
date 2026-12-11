@@ -1,0 +1,47 @@
+{
+  "order": {
+    "orderId": "1000000000000000003",
+    "sellerName": "模拟文本1",
+    "createdAt": "2024-12-31T18:00:00Z",
+    "paidAt": "2024-12-31T20:00:00Z",
+    "trackingNumber": "20250101010000",
+    "shippingFeeFen": 2200,
+    "discountFen": 100,
+    "totalPaidFen": 25370
+  },
+  "lineCount": 32,
+  "productCount": 9,
+  "lineTotalSumFen": 23270,
+  "sampleLines": {
+    "0": {
+      "lineId": "1000000000000000011",
+      "productId": "1000000000009",
+      "name": "模拟文本26",
+      "variant": "模拟文本27: 模拟文本28",
+      "unitPriceFen": 200,
+      "lineTotalFen": 400,
+      "quantity": 2,
+      "imageUrl": "https://example.invalid/mock-5.jpg"
+    },
+    "15": {
+      "lineId": "1000000000000000046",
+      "productId": "100000000041",
+      "name": "模拟文本56",
+      "variant": "模拟文本27: 模拟文本62",
+      "unitPriceFen": 100,
+      "lineTotalFen": 1000,
+      "quantity": 10,
+      "imageUrl": "https://example.invalid/mock-28.jpg"
+    },
+    "31": {
+      "lineId": "1000000000000000081",
+      "productId": "100000000076",
+      "name": "模拟文本91",
+      "variant": "模拟文本27: 模拟文本97",
+      "unitPriceFen": 120,
+      "lineTotalFen": 240,
+      "quantity": 2,
+      "imageUrl": "https://example.invalid/mock-44.jpg"
+    }
+  }
+}

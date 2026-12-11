@@ -3,6 +3,7 @@ import { healthResponseSchema, orderDetailResponseSchema, orderListResponseSchem
 
 const order = {
   orderId: "order-1",
+  createdAt: "2026-12-10T08:00:00Z",
   paidAt: "2026-12-11T10:00:00Z",
   shippingFeeFen: 2200,
   discountFen: 100,

@@ -61,9 +61,11 @@ cucbong-inbound/
 │  │  │  ├─ db/             # (M1/T5) Drizzle schema, migrations, repositories
 │  │  │  ├─ ai/             # (M1/T9) translator; (M2) SEO writer, default prompts
 │  │  │  └─ excel/          # (M1/T10) 4-sheet workbook builder
-│  │  └─ test/fixtures/
-│  │     ├─ 1688/           # masked mock fixtures (order-1.json, snapshot-1.json), committed
-│  │     └─ raw/            # real captures, gitignored, never read by Claude
+│  │  └─ test/
+│  │     ├─ helpers/        # fixtures.ts: fixture loader for tests
+│  │     └─ fixtures/
+│  │        ├─ 1688/        # masked mock fixtures + *.expected.json, committed
+│  │        └─ raw/         # real captures, gitignored, never read by Claude
 │  └─ web/                  # React + Vite SPA
 │     └─ src/
 │        ├─ pages/          # (M1/T11) Orders, OrderDetail, Settings; SeoReview in M2
