@@ -6,7 +6,8 @@
     "dev": "pnpm -r --parallel --if-present dev",
     "build": "pnpm -r --if-present build",
     "test": "vitest run",
-    "typecheck": "pnpm -r --if-present typecheck"
+    "typecheck": "pnpm -r --if-present typecheck",
+    "start": "pnpm --filter @cucbong/server start"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

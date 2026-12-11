@@ -11,3 +11,5 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const parsed = envSchema.parse(env);
   return { port: parsed.PORT, dbPath: parsed.DB_PATH };
 }
+
+export const APP_VERSION = "0.1.0";
