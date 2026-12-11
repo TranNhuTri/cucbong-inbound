@@ -1,6 +1,6 @@
-import { watchCaptcha } from "../lib/captcha-detector";
-import { isSnapshotUrl } from "../lib/capture-filter";
-import { CaptureStore } from "../lib/capture-store";
+import { watchCaptcha } from "../lib/snapshot/captcha-detector";
+import { isSnapshotUrl } from "../lib/capture/capture-filter";
+import { CaptureStore } from "../lib/capture/capture-store";
 import {
   HOOK_SOURCE,
   type EntriesResponse,
@@ -8,7 +8,7 @@ import {
   type HookMessage,
   type PopupRequest,
 } from "../lib/messages";
-import { SNAPSHOT_CONFIG } from "../lib/snapshot-config";
+import { SNAPSHOT_CONFIG } from "../lib/snapshot/snapshot-config";
 
 // P0/T2: isolated-world content script. Receives responses from the MAIN-world hook,
 // keeps them in memory (cleared on page reload) and serves them to the popup.

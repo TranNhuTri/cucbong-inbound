@@ -1,4 +1,4 @@
-import type { CapturedEntry } from "./messages";
+import type { CapturedEntry } from "../messages";
 import {
   activate,
   activeItem,

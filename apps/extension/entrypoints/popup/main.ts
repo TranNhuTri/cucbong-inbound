@@ -1,9 +1,9 @@
-import { buildCapturePayload, captureFileName, entrySizeKb } from "../../lib/capture-export";
-import { isOrderUrl } from "../../lib/capture-filter";
+import { buildCapturePayload, captureFileName, entrySizeKb } from "../../lib/capture/capture-export";
+import { isOrderUrl } from "../../lib/capture/capture-filter";
 import type { BackgroundRequest, EntriesResponse, PopupRequest } from "../../lib/messages";
-import { isBusy, progress, type QueueState } from "../../lib/snapshot-queue";
-import { clearResults, loadResults, loadState, onSnapshotChange } from "../../lib/snapshot-storage";
-import { pickSnapshotTargets } from "../../lib/snapshot-targets";
+import { isBusy, progress, type QueueState } from "../../lib/snapshot/snapshot-queue";
+import { clearResults, loadResults, loadState, onSnapshotChange } from "../../lib/snapshot/snapshot-storage";
+import { pickSnapshotTargets } from "../../lib/snapshot/snapshot-targets";
 
 const statusEl = document.getElementById("status")!;
 const listEl = document.getElementById("list")!;

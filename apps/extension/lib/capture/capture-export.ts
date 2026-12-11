@@ -1,4 +1,4 @@
-import type { CapturedEntry, EntriesResponse } from "./messages";
+import type { CapturedEntry, EntriesResponse } from "../messages";
 
 /** JSON file the popup downloads. Bodies are embedded as parsed JSON (the hook verified they parse). */
 export function buildCapturePayload(capture: EntriesResponse, now = new Date()) {

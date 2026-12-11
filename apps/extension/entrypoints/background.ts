@@ -1,5 +1,5 @@
 import type { BackgroundRequest } from "../lib/messages";
-import { SnapshotRunner, WATCHDOG_ALARM } from "../lib/snapshot-runner";
+import { SnapshotRunner, WATCHDOG_ALARM } from "../lib/snapshot/snapshot-runner";
 
 // Wiring only: the snapshot loop lives in lib/snapshot-runner.ts (PROJECT-STRUCTURE.md §8).
 export default defineBackground(() => {

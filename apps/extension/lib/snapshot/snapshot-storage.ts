@@ -1,5 +1,5 @@
 import { IDLE_STATE, type QueueState } from "./snapshot-queue";
-import type { CapturedEntry } from "./messages";
+import type { CapturedEntry } from "../messages";
 
 // chrome.storage adapter for the loop. Storage (not worker memory) is the source of truth,
 // because the MV3 service worker is killed when idle.

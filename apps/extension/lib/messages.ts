@@ -1,6 +1,6 @@
 // P0/T2: shapes shared between the page hook, the content script and the popup.
 // Spike-only; real types will live in packages/core (Zod) from M1.
-import type { SnapshotTarget } from "./snapshot-targets";
+import type { SnapshotTarget } from "./snapshot/snapshot-targets";
 
 export interface CapturedEntry {
   url: string;

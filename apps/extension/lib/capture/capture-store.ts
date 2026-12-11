@@ -1,4 +1,4 @@
-import type { CapturedEntry } from "./messages";
+import type { CapturedEntry } from "../messages";
 
 /** In-memory buffer of captured responses; lives and dies with the page. */
 export class CaptureStore {
