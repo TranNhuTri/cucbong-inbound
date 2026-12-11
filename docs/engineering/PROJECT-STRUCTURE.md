@@ -36,7 +36,7 @@ cucbong-inbound/
 ├─ packages/
 │  └─ core/                 # Shared Zod schemas + contracts
 │     └─ src/
-│        ├─ models/         # money, order (Order, OrderLine), product; SeoContent comes in M2 (M1/T2: tests written, schemas in progress)
+│        ├─ models/         # money, order (Order, OrderLine), product; SeoContent comes in M2 (M1/T2 done)
 │        ├─ api/            # ingest, responses (health, order list/detail), settings
 │        └─ index.ts        # public exports of core
 ├─ apps/

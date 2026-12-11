@@ -9,7 +9,7 @@ Out of M1: SEO content and sheet 3 (M2), glossary US-2.3, suggested price US-3.4
 | --- | --- |
 | T1 Tooling | **Done** (Dec 11, 2026) |
 | Cleanup (folder structure) | **Done** (Dec 11, 2026), see "Cleanup" below |
-| T2 Core schemas | **In progress**: tests approved and committed (6 files); schemas not written yet, so `pnpm test` is red on purpose |
+| T2 Core schemas | **Done** (Dec 11, 2026): 6 schema files, 41 tests green with T1's 3, typecheck clean |
 | T3 Order parser | Todo |
 | T4 Snapshot parser | Todo |
 | T5 Database | Todo |
@@ -54,7 +54,7 @@ Vertical slice first: T1–T7 give "click in Chrome → order stored on server".
 - Naming (approved with the tests): clear common words, unit in the name. Money fields end in `Fen` (integer CNY fen, convert at the edge); quantity is a whole number; dates are ISO strings; `productId` (not `sourceId`), `lineId`, `type`, `rawData`, `pageUrl`, `receivedAt`.
 - `models/`: `money.ts` (`moneySchema`), `order.ts` (`Order`: `orderId`, `paidAt`, optional `trackingNumber`, `shippingFeeFen`, `discountFen`, `totalPaidFen`, non-empty `lines`; `OrderLine`: `lineId`, `productId`, `name`, `variant`, `unitPriceFen`, `lineTotalFen`, `quantity`, `imageUrl`), `product.ts` (`Product`: `productId`, `name`, `attributes[{name,value}]`, `priceTiers[{start,end,priceFen}]` with `end: 0` = open, `images`, `categoryIds`, `snapshotStatus: found | missing`).
 - `api/`: `ingest.ts` (`{ type: order | snapshot, rawData: object, pageUrl, receivedAt }`), `responses.ts` (`HealthResponse`, order list `{orders:[…]}`, order detail `{order, products, warnings}` with `warnings = { missingFields, totalMismatch | null }`), `settings.ts` (update request: partial `aiKey`, `exchangeRate` > 0, `profitMargin` ≥ 0 as a ratio; response: only `aiKeyHint`, `hasAiKey`, `exchangeRate`, `profitMargin`, never the full key).
-- Still to do in T2: add `zod` to `packages/core`, write the schema files, export them from `src/index.ts`.
+- Implemented in `packages/core/src` and exported from `index.ts`; `zod` is a dependency of `core`.
 - Tests (`*.test.ts` next to each schema): accept valid, reject invalid (missing id, negative money, unknown `type`).
 - **Decision:** raw payload is validated only as "an object"; the parser owns its shape (principle: extension is thin).
 - **Done:** schemas + tests approved by user.
