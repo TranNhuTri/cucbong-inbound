@@ -15,7 +15,9 @@ Parent: `PLAN.md`. Purpose: learn the real 1688 data. Throwaway-quality code is 
 | T4 snapshot check | **Done, tested in Chrome (Dec 11).** Loop built in the background worker (random 2–4.5 s delay, captcha pause); manual test steps passed. Remaining small points listed in T4 summary |
 | T5 fixtures | Done: whitelist mock script, `order-1.json` + `snapshot-1.json` generated and reviewed clean |
 | T6 SEO prompts | **Dropped from P0** (Dec 11, 2026): prompt tuning belongs to M2 (SEO content), where it is tested in the real app |
-| T7 findings | Done, waiting for user review: `P0-FINDINGS.md` finalized (exit criteria check + M1 handoff added) |
+| T7 findings | Done: `P0-FINDINGS.md` finalized (exit criteria check + M1 handoff added) |
+
+**P0 approved by the user on Dec 11, 2026.** Next: `M1-ORDER-TO-EXCEL.md`.
 
 Decision: product description is not fetched; only specs/attributes feed the AI. Description quality is a later-phase concern.
 

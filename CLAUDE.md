@@ -2,7 +2,7 @@
 
 Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extension, translates to Vietnamese, generates Shopee SEO content with AI, and exports a 4-sheet Excel. Single user.
 
-**Status (Dec 11, 2026):** phase **P0 extension spike**, branch `spike/capture-1688-order-json`. Done: monorepo scaffold, security hook, WXT extension (T1), network capture (T2: MAIN-world hook + allowlist filter + popup that downloads JSON) and the snapshot loop (T4: background worker, random delay, captcha pause; tested in Chrome). `apps/server`, `apps/web`, `packages/core` are still empty stubs. Fixtures done (T5: `order-1.json`, `snapshot-1.json`, mocked by `scripts/mask-fixture.mjs`) and findings finalized (T7, waiting for user review). Next: user approves P0, then M1 (server + parser). SEO prompt trial (T6) is dropped from P0; prompts are tuned in M2. Task state: `docs/plan/P0-SPIKE.md`.
+**Status (Dec 11, 2026):** phase **P0 extension spike**, branch `spike/capture-1688-order-json`. Done: monorepo scaffold, security hook, WXT extension (T1), network capture (T2: MAIN-world hook + allowlist filter + popup that downloads JSON) and the snapshot loop (T4: background worker, random delay, captcha pause; tested in Chrome). `apps/server`, `apps/web`, `packages/core` are still empty stubs. Fixtures done (T5: `order-1.json`, `snapshot-1.json`, mocked by `scripts/mask-fixture.mjs`) and findings finalized (T7, waiting for user review). P0 approved by the user (Dec 11, 2026). Next: M1 (server + parser + Excel); task plan and state in `docs/plan/M1-ORDER-TO-EXCEL.md`. SEO prompt trial (T6) is dropped from P0; prompts are tuned in M2. P0 task state: `docs/plan/P0-SPIKE.md`.
 
 **What P0 found (details in `docs/plan/P0-FINDINGS.md`):**
 - Data comes from signed mtop APIs, captured by wrapping `fetch`/XHR; we never call them ourselves.
@@ -16,6 +16,7 @@ Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extensi
 - Task details live in `docs/plan/P0-SPIKE.md`; each task opens with a short **Summary** (known / decided / open). Read that section only, not the whole file. Record decisions there as soon as they are made.
 - Snapshot loop runs in the background service worker (queue in `chrome.storage`); content script only reports per-entry results.
 - Commit and push need user approval; commit messages end with the Co-Authored-By line.
+- **New branch = always from up-to-date `main`:** `git checkout main && git pull --ff-only origin main`, then `git checkout -b <type>/<name>`. Never branch from another feature branch. Enforced by `.claude/hooks/branch-guard.mjs`; details in `docs/engineering/GIT-WORKFLOW.md`. If the hook blocks you, follow its message; do not bypass it.
 
 Read before implementing:
 - `docs/product/PRD.md`: what to build (user stories, Excel structure, AI rules)
