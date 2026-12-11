@@ -2,7 +2,7 @@
 
 Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extension, translates to Vietnamese, generates Shopee SEO content with AI, and exports a 4-sheet Excel. Single user.
 
-**Status (Dec 11, 2026):** phase **M1 (order to Excel)**, branch `feat/m1-order-to-excel`. P0 (extension spike) is done and approved; findings in `docs/plan/P0-FINDINGS.md`. M1/T1 tooling is done; T2 (core schemas, TDD) is done; next T3 (order parser). Task plan and state: `docs/plan/M1-ORDER-TO-EXCEL.md`. Extension (capture + snapshot loop) works and is tested in Chrome; `apps/server` has only config, `apps/web` is empty. Fixtures: masked `order-1.json` and `snapshot-1.json` in `apps/server/test/fixtures/1688/`.
+**Status (Dec 11, 2026):** phase **M1 (order to Excel)**, branch `feat/m1-order-to-excel`. P0 (extension spike) is done and approved; findings in `docs/plan/P0-FINDINGS.md`. M1/T1 tooling is done; T2 (core schemas) and T3 (order parser, `apps/server/src/parsers/1688/`) are done; next T4 (snapshot parser). Task plan and state: `docs/plan/M1-ORDER-TO-EXCEL.md`. Extension (capture + snapshot loop) works and is tested in Chrome; `apps/server` has only config, `apps/web` is empty. Fixtures: masked `order-1.json` and `snapshot-1.json` in `apps/server/test/fixtures/1688/`.
 
 **What P0 found (details in `docs/plan/P0-FINDINGS.md`):**
 - Data comes from signed mtop APIs, captured by wrapping `fetch`/XHR; we never call them ourselves.

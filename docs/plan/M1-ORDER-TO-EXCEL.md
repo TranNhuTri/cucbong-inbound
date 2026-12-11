@@ -10,7 +10,7 @@ Out of M1: SEO content and sheet 3 (M2), glossary US-2.3, suggested price US-3.4
 | T1 Tooling | **Done** (Dec 11, 2026) |
 | Cleanup (folder structure) | **Done** (Dec 11, 2026), see "Cleanup" below |
 | T2 Core schemas | **Done** (Dec 11, 2026): 6 schema files, 41 tests green with T1's 3, typecheck clean |
-| T3 Order parser | **In progress**: tests (25) and `order-1.expected.json` written, waiting for review; parser not written yet |
+| T3 Order parser | **Done** (Dec 11, 2026): 25 tests green on `order-1.json` (68 in the repo), typecheck clean |
 | T4 Snapshot parser | Todo |
 | T5 Database | Todo |
 | T6 Server API | Todo |
