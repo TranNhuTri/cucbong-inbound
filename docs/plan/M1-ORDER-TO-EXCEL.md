@@ -12,14 +12,14 @@ Out of M1: SEO content and sheet 3 (M2), glossary US-2.3, suggested price US-3.4
 | T2 Core schemas | **Done** (Dec 11, 2026): 6 schema files, 41 tests green with T1's 3, typecheck clean |
 | T3 Order parser | **Done** (Dec 11, 2026): 25 tests green on `order-1.json` (68 in the repo), typecheck clean |
 | T4 Snapshot parser | **Done** (Dec 11, 2026): 26 tests green (95 in the repo), typecheck clean |
-| T5 Database | Todo |
-| T6 Server API | Todo |
-| T7 Extension to server | Todo |
-| T8 Cost calculation | Todo |
-| T9 Translation + AI settings | Todo |
-| T10 Excel builder | Todo |
-| T11 Web app | Todo |
-| T12 Real-order acceptance | Todo |
+| T5 Database | **Done** (Dec 11, 2026): 12 repository tests on an in-memory DB |
+| T6 Server API | **Done** (Dec 11, 2026): route tests with Hono's test client |
+| T7 Extension to server | **Built, not yet tried in Chrome**: typecheck and build pass; the manual test is the user's step |
+| T8 Cost calculation | **Done** (Dec 11, 2026): 7 tests, in `packages/core/src/cost/` |
+| T9 Translation + AI settings | **Built, not yet tried with a real key**: tests use a fake translator; needs the user's AI key |
+| T10 Excel builder | **Done** (Dec 11, 2026): 7 workbook tests + export route test; not yet opened in Excel by the user |
+| T11 Web app | **Built, not yet tried in a browser by the user**: typecheck and build pass, served by the server on one port |
+| T12 Real-order acceptance | **Todo (user)**: needs real orders, see "Handover" below |
 
 ## Who does what
 | Step | Owner |
@@ -144,6 +144,23 @@ Vertical slice first: T1–T7 give "click in Chrome → order stored on server".
 - Check against 1688: price, quantity, line total match 100% (PRD goal 2); timing for a 50-line order; try re-import and a stopped server.
 - Update `P0-FINDINGS.md` §5 answers (multi-parcel tracking, product link format, old snapshots) and the entrypoint match patterns.
 - **Exit criteria:** see "Done when" at the top; then mark M1 done in `PLAN.md` and start M2.
+
+## Implementation notes (autonomous run, Dec 11, 2026)
+The user asked Claude to finish T5–T11 and decide everything itself. Tests for T5–T11 were written together with the code (no per-test approval); review them.
+- **T5:** tables `raw_payloads` (latest per type + id), `orders`, `order_lines`, `products`, `settings`; user-owned columns (`exchange_rate`, `warehouse_fee_vnd`, `weight_grams`, `notes`) and translations are never touched by a re-import; a `missing` product never replaces one with a snapshot. Migrations are in `apps/server/drizzle/` (generate with `pnpm --filter @cucbong/server db:generate`) and run on start. Default DB file is `data/app.db` relative to `apps/server`.
+- **T6:** ingest saves immediately (no confirm step) and returns warnings plus the snapshot targets (one per product without a snapshot). The pairing token is required only on `POST /api/ingest`; every `/api` call rejects browser origins other than localhost and `chrome-extension://` (no CORS-readable data for other sites). Token is created on first start, printed at start, and shown in the web Settings page. Parse failure keeps the raw payload and answers 422. Server listens on `127.0.0.1` only. `pnpm start` runs it.
+- **T7:** popup has server URL + token fields, a connection line, and one button that sends the order, shows the warnings, then starts the snapshot loop with the targets the server returned. Each snapshot is sent when it arrives; failures wait in an "unsent" queue with a retry button. The extension no longer reads the order JSON. Manifest gained `http://localhost/*` and `http://127.0.0.1/*`.
+- **T8:** `calculateLandedCost` in `core`; fees = max(0, shipping − discount) × rate + warehouse fee, shared by line value with largest remainder; suggested price = unit cost × (1 + margin) rounded up to 100 VND.
+- **T9:** Vercel AI SDK with the Anthropic provider, default model `claude-haiku-5-5` (constant in `ai-sdk-translator.ts`; provider and model are still the user's decision). One call per order for all distinct names/variants, up to 3 tries, nothing is written on failure. Settings API stores the key and returns only a hint; `POST /api/settings/test-key` tests it. No model setting in the UI yet.
+- **T10:** four sheets (Đơn hàng, Chi tiết hàng, SEO placeholder, Tham số) with formulas that point to the Tham số sheet and the order's fee cell; yellow cells are the inputs. Formula cells also carry the TypeScript result as cached value and the file recalculates on open; Excel rounding can differ from the TypeScript value by 1 VND per line. Images are downloaded from the image CDN, failures leave the URL.
+- **T11:** React + Vite + TanStack Query, plain CSS (shadcn/Tailwind left out on purpose, nothing needs them yet), no router (3 screens). All UI text is in `apps/web/src/strings.ts`.
+
+## Handover (what only the user can do)
+1. Run `pnpm build` then `pnpm start`; open `http://localhost:5688`; copy the pairing token from Settings.
+2. Load `apps/extension/.output/chrome-mv3` in Chrome (reload it after the build), paste the token in the popup, open a paid order, press the button, solve a captcha by hand if one appears.
+3. Paste an AI key in Settings, press "Thử khóa AI", then "Dịch" on the order. Decide the AI provider/model.
+4. Press "Xuất Excel", open the file in Excel and Google Sheets, fill the yellow cells, check that numbers recalculate and match 1688.
+5. T12: capture 1–2 more orders (single-line, multi-parcel), mask them, add fixtures, check prices against 1688, then mark M1 done in `PLAN.md`.
 
 ## Cleanup (folder structure, Dec 11, 2026)
 Done on the M1 branch before T2 code:

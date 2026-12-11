@@ -23,6 +23,8 @@ Follows the roadmap in `PRD.md`. Each phase ends with a concrete, checkable resu
 7. Web (React + Vite): order list, order detail, settings, download Excel. Served by the server on one port.
 8. Acceptance on 1–2 more real orders.
 
+**State (Dec 11, 2026):** tasks T1–T11 are built; what is left is the user's manual run and T12 (see `M1-ORDER-TO-EXCEL.md`, "Handover").
+
 **Done when:** a real order becomes an Excel file with sheets 1, 2, 4.
 
 ## M2: SEO content

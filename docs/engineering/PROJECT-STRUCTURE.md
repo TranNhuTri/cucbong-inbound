@@ -36,31 +36,34 @@ cucbong-inbound/
 ├─ packages/
 │  └─ core/                 # Shared Zod schemas + contracts
 │     └─ src/
-│        ├─ models/         # money, order (Order, OrderLine), product; SeoContent comes in M2 (M1/T2 done)
-│        ├─ api/            # ingest, responses (health, order list/detail), settings
+│        ├─ models/         # money, order (Order, OrderLine), product; SeoContent comes in M2
+│        ├─ api/            # ingest, ingest-response, responses (health, order list/detail), settings
+│        ├─ cost/           # calculateLandedCost (pure; the Excel formulas mirror it)
 │        └─ index.ts        # public exports of core
 ├─ apps/
 │  ├─ extension/            # WXT, Chrome MV3
 │  │  ├─ entrypoints/
 │  │  │  ├─ hook.content.ts         # MAIN world: wraps fetch/XHR, captures wanted API responses (P0, done)
-│  │  │  ├─ order.content.ts        # isolated world: keeps entries, answers popup; later "Get this order" button, progress (the snapshot loop itself lives in the background worker)
-│  │  │  ├─ background.ts           # (planned) send queue, connection badge
-│  │  │  └─ popup/                  # P0: list + download JSON; later status, pairing token input
+│  │  │  ├─ order.content.ts        # isolated world: keeps entries, answers popup (the snapshot loop itself lives in the background worker)
+│  │  │  ├─ background.ts           # snapshot loop wiring; sends each captured snapshot to the server
+│  │  │  └─ popup/                  # captured list, server URL + pairing token, send order, snapshot loop controls, unsent retry
 │  │  └─ lib/
 │  │     ├─ messages.ts        # message types between popup, content scripts and worker
 │  │     ├─ capture/           # capture-filter, network-observer, capture-store, capture-export
-│  │     └─ snapshot/          # snapshot-{config,targets,queue,runner,storage}, captcha-detector
-│  │                           # later (M1/T7): server/ client for the localhost API
+│  │     ├─ snapshot/          # snapshot-{config,targets,queue,runner,storage}, captcha-detector
+│  │     └─ server/            # server-client (localhost API), server-settings, unsent-queue
 │  ├─ server/               # Hono on Node
 │  │  ├─ src/
 │  │  │  ├─ config.ts       # reads .env (port, DB path); done (M1/T1)
-│  │  │  ├─ index.ts        # entry; placeholder until the Hono app (M1/T6)
-│  │  │  ├─ routes/         # (M1/T6) ingest, orders, settings, export: wiring only
-│  │  │  ├─ services/       # (M1/T6) use cases such as ingest-service; created with T6, not before
-│  │  │  ├─ parsers/1688/   # raw JSON → core models: order-parser, snapshot-parser, product-merge, links, order-totals (M1/T3-T4 done; ONLY place that knows 1688 formats)
-│  │  │  ├─ db/             # (M1/T5) Drizzle schema, migrations, repositories
-│  │  │  ├─ ai/             # (M1/T9) translator; (M2) SEO writer, default prompts
-│  │  │  └─ excel/          # (M1/T10) 4-sheet workbook builder
+│  │  │  ├─ index.ts        # starts the server on 127.0.0.1
+│  │  │  ├─ app.ts          # builds the Hono app (no listening), origin guard, serves the web build
+│  │  │  ├─ routes/         # ingest, orders (list, detail, patch, translate, export), settings: wiring only
+│  │  │  ├─ services/       # use cases: ingest, order detail, settings + pairing token, translate
+│  │  │  ├─ parsers/1688/   # raw JSON → core models: order-parser, snapshot-parser, product-merge, links, order-totals (ONLY place that knows 1688 formats)
+│  │  │  ├─ db/             # Drizzle schema, database (opens + migrates), repository
+│  │  │  ├─ ai/             # Translator port + Vercel AI SDK adapter; (M2) SEO writer, default prompts
+│  │  │  └─ excel/          # workbook-builder (4 sheets), image-fetcher
+│  │  ├─ drizzle/           # generated SQL migrations, committed
 │  │  └─ test/
 │  │     ├─ helpers/        # fixtures.ts: fixture loader for tests
 │  │     └─ fixtures/
@@ -68,20 +71,19 @@ cucbong-inbound/
 │  │        └─ raw/         # real captures, gitignored, never read by Claude
 │  └─ web/                  # React + Vite SPA
 │     └─ src/
-│        ├─ pages/          # (M1/T11) Orders, OrderDetail, Settings; SeoReview in M2
-│        ├─ components/
-│        └─ api/            # server client (TanStack Query)
+│        ├─ pages/          # Orders, OrderDetail, Settings; SeoReview in M2
+│        ├─ api/            # client.ts: server client, answers checked with core schemas
+│        ├─ strings.ts      # all Vietnamese UI text
+│        └─ main.tsx, App.tsx, format.ts, styles.css
 ├─ data/                    # app.db (SQLite), gitignored, created at runtime
 ├─ docs/                    # product/, engineering/, plan/ (see docs/README.md)
 ├─ scripts/                 # mask-fixture.mjs (turns a raw capture into a masked fixture)
 ├─ .claude/                 # settings.json + hooks: guard.mjs (secrets, personal data), branch-guard.mjs (branches)
-├─ package.json             # root scripts: dev, build, test, typecheck (`start` comes with T6)
+├─ package.json             # root scripts: dev, build, start, test, typecheck
 ├─ tsconfig.base.json       # shared strict TypeScript config
 ├─ vitest.config.ts         # one Vitest runner for the whole repo
 └─ pnpm-workspace.yaml
 ```
-
-Folders marked `(M1/Tn)` are planned: until then they hold only a `.gitkeep` (server, web) or do not exist yet. Create them in the task that fills them.
 
 **Folder rules:** group by feature when a folder passes about 8 files; no empty folders or `.gitkeep` ahead of time (the existing ones go away when their task adds real files); `entrypoints/`, `routes/`, `pages/` are wiring only (see `CODING-GUIDELINES.md`).
 
@@ -116,9 +118,9 @@ Each part depends only on `core`. Extension and web never import each other.
 
 | Topic | Convention |
 | --- | --- |
-| Root scripts | Now: `pnpm dev` (runs each package's `dev`) · `pnpm test` · `pnpm typecheck` · `pnpm build`. Planned (M1/T6, T11): `pnpm start` (one Node process serves API + SPA); the extension builds to `apps/extension/.output`, load unpacked |
+| Root scripts | `pnpm build` (web + extension) then `pnpm start` (one Node process serves API + SPA on `127.0.0.1`) · `pnpm dev` (runs each package's `dev`: server with reload, Vite for the web, WXT for the extension) · `pnpm test` · `pnpm typecheck`. The extension builds to `apps/extension/.output/chrome-mv3`, load unpacked |
 | Local port | One port for API + SPA, e.g. `5688` (assumption, configurable via `.env`) |
-| Extension ↔ server | `host_permissions` for `http://localhost:<port>/*`; every ingest request carries a pairing token generated by the server and pasted once into the extension popup |
+| Extension ↔ server | `host_permissions` for `http://localhost/*` and `http://127.0.0.1/*`; every ingest request carries a pairing token (created by the server on first start, shown in Settings, pasted once into the extension popup). All `/api` calls from other websites are refused (origin guard) |
 | Config | `.env` in `apps/server` (port, DB path; template `.env.example`, read by `src/config.ts`). AI API key and pairing token stored in the `settings` table, masked in UI, never committed |
 | Naming | Files `kebab-case.ts`; React components `PascalCase.tsx`; model fields in English with common words and units in the name (`orderId`, `unitPriceFen`, `delayMs`, `hasAiKey`); UI labels in Vietnamese |
 | Tests | Co-located `*.test.ts`; parser tests use fixtures in `apps/server/test/fixtures/1688` |

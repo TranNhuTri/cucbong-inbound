@@ -19,5 +19,7 @@ Applies to humans and Claude. Enforced where possible by `.claude/hooks/guard.mj
 - Claude must not fetch `1688.com` from the shell or web tools.
 
 ## Server
+- `/api` refuses browser origins other than localhost and the extension (`app.ts`), so other websites cannot read or change data.
+- Raw payloads in `data/app.db` contain names, phones and addresses; the file is gitignored and never read by Claude.
 - Bind to `localhost` only. Every ingest request requires the pairing token.
 - Validate all input with the Zod schemas in `packages/core`.
