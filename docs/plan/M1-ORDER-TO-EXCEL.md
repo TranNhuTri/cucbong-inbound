@@ -14,12 +14,12 @@ Out of M1: SEO content and sheet 3 (M2), glossary US-2.3, suggested price US-3.4
 | T4 Snapshot parser | **Done** (Dec 11, 2026): 26 tests green (95 in the repo), typecheck clean |
 | T5 Database | **Done** (Dec 11, 2026): 12 repository tests on an in-memory DB |
 | T6 Server API | **Done** (Dec 11, 2026): route tests with Hono's test client |
-| T7 Extension to server | **Built, not yet tried in Chrome**: typecheck and build pass; the manual test is the user's step |
+| T7 Extension to server | **Done** (Dec 11, 2026): typecheck and build pass; tried in Chrome by the user |
 | T8 Cost calculation | **Done** (Dec 11, 2026): 7 tests, in `packages/core/src/cost/` |
-| T9 Translation + AI settings | **Built, not yet tried with a real key**: tests use a fake translator; needs the user's AI key |
-| T10 Excel builder | **Done** (Dec 11, 2026): 7 workbook tests + export route test; not yet opened in Excel by the user |
-| T11 Web app | **Built, not yet tried in a browser by the user**: typecheck and build pass, served by the server on one port |
-| T12 Real-order acceptance | **Todo (user)**: needs real orders, see "Handover" below |
+| T9 Translation + AI settings | **Done** (Dec 11, 2026): tests use a fake translator; tried with a real key by the user |
+| T10 Excel builder | **Done** (Dec 11, 2026): 7 workbook tests + export route test; opened in Excel by the user |
+| T11 Web app | **Done** (Dec 11, 2026): typecheck and build pass, served by the server on one port; tried in a browser by the user |
+| T12 Real-order acceptance | **Done** (Dec 11, 2026): the user ran the whole flow on real orders and accepted it. Extra fixtures for other order shapes (multi-parcel) were not added; the parser still reports unreadable fields instead of failing |
 
 ## Who does what
 | Step | Owner |
@@ -155,7 +155,7 @@ The user asked Claude to finish T5–T11 and decide everything itself. Tests for
 - **T10:** four sheets (Đơn hàng, Chi tiết hàng, SEO placeholder, Tham số) with formulas that point to the Tham số sheet and the order's fee cell; yellow cells are the inputs. Formula cells also carry the TypeScript result as cached value and the file recalculates on open; Excel rounding can differ from the TypeScript value by 1 VND per line. Images are downloaded from the image CDN, failures leave the URL.
 - **T11:** React + Vite + TanStack Query, plain CSS (shadcn/Tailwind left out on purpose, nothing needs them yet), no router (3 screens). All UI text is in `apps/web/src/strings.ts`.
 
-## Handover (what only the user can do)
+## Handover (done: the user ran these steps and accepted M1 on Dec 11, 2026)
 1. Run `pnpm build` then `pnpm start`; open `http://localhost:5688`; copy the pairing token from Settings.
 2. Load `apps/extension/.output/chrome-mv3` in Chrome (reload it after the build), paste the token in the popup, open a paid order, press the button, solve a captcha by hand if one appears.
 3. Paste an AI key in Settings, press "Thử khóa AI", then "Dịch" on the order. Decide the AI provider/model.
