@@ -9,7 +9,7 @@ Out of M1: SEO content and sheet 3 (M2), glossary US-2.3, suggested price US-3.4
 | --- | --- |
 | T1 Tooling | **Done** (Dec 11, 2026) |
 | Cleanup (folder structure) | **Done** (Dec 11, 2026), see "Cleanup" below |
-| T2 Core schemas | Todo |
+| T2 Core schemas | **In progress**: tests approved and committed (6 files); schemas not written yet, so `pnpm test` is red on purpose |
 | T3 Order parser | Todo |
 | T4 Snapshot parser | Todo |
 | T5 Database | Todo |
@@ -51,9 +51,11 @@ Vertical slice first: T1–T7 give "click in Chrome → order stored on server".
 
 ### T2. Core schemas (TDD)
 **Summary:** types live only in `packages/core`, derived with `z.infer`.
-- `models/`: `Order`, `OrderLine`, `Product`, plus `Money` rule (store CNY as integer fen, convert at the edge) and quantity as number.
-- `api/`: `IngestRequest` (discriminated union: `order` | `snapshot`, each carrying the raw JSON as `unknown`, captured URL, captured time), `HealthResponse`, order list/detail responses, settings request/response (key never returned in full).
-- Tests: accept valid, reject invalid (missing id, negative money, unknown payload kind).
+- Naming (approved with the tests): clear common words, unit in the name. Money fields end in `Fen` (integer CNY fen, convert at the edge); quantity is a whole number; dates are ISO strings; `productId` (not `sourceId`), `lineId`, `type`, `rawData`, `pageUrl`, `receivedAt`.
+- `models/`: `money.ts` (`moneySchema`), `order.ts` (`Order`: `orderId`, `paidAt`, optional `trackingNumber`, `shippingFeeFen`, `discountFen`, `totalPaidFen`, non-empty `lines`; `OrderLine`: `lineId`, `productId`, `name`, `variant`, `unitPriceFen`, `lineTotalFen`, `quantity`, `imageUrl`), `product.ts` (`Product`: `productId`, `name`, `attributes[{name,value}]`, `priceTiers[{start,end,priceFen}]` with `end: 0` = open, `images`, `categoryIds`, `snapshotStatus: found | missing`).
+- `api/`: `ingest.ts` (`{ type: order | snapshot, rawData: object, pageUrl, receivedAt }`), `responses.ts` (`HealthResponse`, order list `{orders:[…]}`, order detail `{order, products, warnings}` with `warnings = { missingFields, totalMismatch | null }`), `settings.ts` (update request: partial `aiKey`, `exchangeRate` > 0, `profitMargin` ≥ 0 as a ratio; response: only `aiKeyHint`, `hasAiKey`, `exchangeRate`, `profitMargin`, never the full key).
+- Still to do in T2: add `zod` to `packages/core`, write the schema files, export them from `src/index.ts`.
+- Tests (`*.test.ts` next to each schema): accept valid, reject invalid (missing id, negative money, unknown `type`).
 - **Decision:** raw payload is validated only as "an object"; the parser owns its shape (principle: extension is thin).
 - **Done:** schemas + tests approved by user.
 
@@ -61,23 +63,23 @@ Vertical slice first: T1–T7 give "click in Chrome → order stored on server".
 **Summary:** input `order-1.json` (32 lines, 9 products), rules in `P0-FINDINGS.md` §3b and §9.
 - Pure function `parseOrder(raw): ParseResult` that returns the order model plus a list of **unreadable fields** (US-1.2 "report which fields could not be read"), never throws on a missing optional field.
 - Rules: fen ÷ 100; quantity `"2.0"` → 2; image `//` → `https:`; dates `YYYY-MM-DD HH:mm:ss`; discount = `allPromotionFee`; tracking = `logistics.billNo`; variants from `orderEntries[].specInfoModel.specItems`; `ret` not `SUCCESS::` is rejected before parsing.
-- Product link and snapshot link each in **one function** (`buildProductUrl(sourceId)`, `buildSnapshotUrl(entryId)`), because the product link format is unverified.
+- Product link and snapshot link each in **one function** (`buildProductUrl(productId)`, `buildSnapshotUrl(entryId)`), because the product link format is unverified.
 - Totals check as a separate pure function: `Σ amount = sumProductPayment` and `sumPayment = sumProductPayment + carriage − allPromotionFee` (23270 + 2200 − 100 = 25370 on the fixture). Returns a mismatch report, never blocks (US-1.4).
 - Workflow: Claude proposes tests + `order-1.expected.json` → **user approves** → code. Never edit a test to pass.
 - **Done:** all tests green on `order-1.json`; ingesting a payload with a changed key reports the missing field instead of crashing.
 
 ### T4. Snapshot parser (TDD)
-**Summary:** input `snapshot-1.json`. Product data keyed by `sourceId`.
+**Summary:** input `snapshot-1.json`. Product data keyed by 1688's `sourceId`, which becomes `productId` in our model.
 - `parseSnapshot(raw)` → `Product` (name, `featureAttribute[]`, price tiers with `end: 0` = open, category IDs, images). `productInfo.detail` is ignored on purpose.
 - Variants are **not** taken from the snapshot (only the opened line's variant is there).
-- Merging rule (pure function, tested): order lines give variants; snapshot gives attributes/tiers/images; a product without a snapshot stays valid with `source = "missing"` so one failed snapshot never breaks the order.
+- Merging rule (pure function, tested): order lines give variants; snapshot gives attributes/tiers/images; a product without a snapshot stays valid with `snapshotStatus = "missing"` so one failed snapshot never breaks the order.
 - **Done:** tests green; expected file approved.
 
 ### T5. Database
 **Summary:** SQLite via Drizzle + `@libsql/client`, file in `data/app.db`.
 - Tables: `raw_payloads` (kind, 1688 id, JSON, captured_at), `orders`, `order_lines`, `products`, `settings` (key/value: pairing token, AI key, default rate, margin).
 - Repositories behind small interfaces (port + adapter); routes never touch Drizzle directly.
-- Dedupe: order by 1688 order ID, product by `sourceId`. Re-import = **upsert that re-parses from raw**; fields owned by the user (`exchangeRate`, `warehouseFee`, `weight`, `notes`) and approved SEO content are never overwritten (US-1.3). Test this rule first (TDD, `TESTING.md`).
+- Dedupe: order by 1688 order ID, product by `productId` (1688 `sourceId`). Re-import = **upsert that re-parses from raw**; fields owned by the user (`exchangeRate`, `warehouseFee`, `weight`, `notes`) and approved SEO content are never overwritten (US-1.3). Test this rule first (TDD, `TESTING.md`).
 - Migrations generated by drizzle-kit and committed.
 - **Done:** repository tests on an in-memory DB: insert, re-import keeps manual fields, products shared across two orders.
 
@@ -93,7 +95,7 @@ Vertical slice first: T1–T7 give "click in Chrome → order stored on server".
 ### T7. Extension to server
 **Summary:** extension already captures and runs the snapshot loop; it only needs to send. No parsing added.
 - `lib/server-client.ts` (adapter around `fetch` to localhost) + token and server URL stored in `chrome.storage`; popup gets a token field and a connection indicator (US-6.3 minimal: "Tool not connected").
-- "Get this order" button in the order page: sends the captured order JSON, receives `snapshotTargets` from the server (distinct `sourceId` → entry ID), starts the existing loop; each captured snapshot is sent as soon as it arrives.
+- "Get this order" button in the order page: sends the captured order JSON, receives `snapshotTargets` from the server (distinct `productId` → entry ID), starts the existing loop; each captured snapshot is sent as soon as it arrives.
 - `host_permissions` for `http://localhost:5688/*`. Narrow entrypoint match patterns per `P0-FINDINGS.md` §6 only after 3–5 real orders confirm the URL (`PROJECT-STRUCTURE.md` §8).
 - Verified by running, not TDD. The existing "download JSON" popup stays as a debug tool.
 - **Done:** by hand in Chrome: click on a real order → order and snapshots appear in the DB; server stopped → clear error, nothing lost from the extension's captured entries.
@@ -144,7 +146,7 @@ Done on the M1 branch before T2 code:
 - Fixtures moved to `apps/server/test/fixtures/1688/`; `raw/` stays gitignored.
 - Removed `.gitkeep` from folders that now hold files; added `.gitattributes` (LF line endings).
 - `PROJECT-STRUCTURE.md`, `CLAUDE.md`, `CODING-GUIDELINES.md` (naming rules), `TESTING.md`, `SECURITY.md`, `docs/README.md` updated to match.
-- Deferred on purpose: `services/`, `app.ts`, `lib/server/` are created in T6 and T7, not as empty stubs.
+- Deferred on purpose: `services/`, `app.ts`, `lib/server/` are created in T6 and T7, not as empty stubs. The older `.gitkeep` files in `apps/server/src/{routes,parsers/1688,db,ai,excel}` and `apps/web/src/*` stay until their task adds files.
 
 ## Risks
 | Risk | Mitigation |

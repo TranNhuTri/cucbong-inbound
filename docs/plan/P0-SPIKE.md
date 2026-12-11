@@ -66,7 +66,7 @@ Claude never opens 1688.com or reads `fixtures/raw/` (`SECURITY.md`).
 
 ### T5. Fixtures
 - Raw samples go to `apps/server/test/fixtures/raw/` (gitignored).
-- User runs `node scripts/mask-fixture.mjs <raw file> apps/server/test/fixtures/<name>.json` (e.g. `order-multi-variant.json`). The script keeps only the Chinese order API and snapshot `view`, uses a **whitelist**: every value becomes a fake of the same shape (digit ids keep their length, timestamps stay timestamps, CJK stays CJK, URLs become `example.invalid`), same original gives the same fake, and only booleans, small numbers, prices and the enum values in `KEEP_KEYS` stay real. It strips URL query strings, refuses to write if a phone/email-like string remains, and prints key paths only (never values).
+- User runs `node scripts/mask-fixture.mjs <raw file> apps/server/test/fixtures/1688/<name>.json` (e.g. `order-multi-variant.json`). The script keeps only the Chinese order API and snapshot `view`, uses a **whitelist**: every value becomes a fake of the same shape (digit ids keep their length, timestamps stay timestamps, CJK stays CJK, URLs become `example.invalid`), same original gives the same fake, and only booleans, small numbers, prices and the enum values in `KEEP_KEYS` stay real. It strips URL query strings, refuses to write if a phone/email-like string remains, and prints key paths only (never values).
 - Fix the script (not the output by hand) when the report shows something; rerun until the report is clean.
 - Claude reviews the mock files for leftovers before commit. Reviewed Dec 11: `order-1.json` and `snapshot-1.json` clean.
 - Decision (Dec 11): fixtures keep structure and formats only; AI quality is tested by hand in M2.

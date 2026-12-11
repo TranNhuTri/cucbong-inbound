@@ -2,7 +2,7 @@
 
 Dec 10, 2026 · Status: v1.3 (updated after P0 spike findings: snapshot link, no description fetch) · English translation of 01-PRD.md v1.2, since changed here (the Vietnamese source needs the same update)
 
-> Source of truth is the Vietnamese 01-PRD.md. When it changes version, re-export this file. Related: PROJECT-STRUCTURE.md, 02-DECISIONS.md (ADR-001 → ADR-011), 07-GLOSSARY.md.
+> Source of truth is the Vietnamese 01-PRD.md. When it changes version, re-export this file. Related: PROJECT-STRUCTURE.md.
 
 ## Overview
 
@@ -48,7 +48,7 @@ One user (the shop owner), small scale: at most about 1,000 product lines per mo
 | Total product lines | Up to ~1,000 per month; many are products imported before |
 | Categories | Stationery, hair accessories, gifts |
 | Shipping | Goods arrive at a forwarding warehouse; China → Vietnam shipping is charged by weight, differs per order, entered manually |
-| Skills | Shop owner is a software developer (codes or vibe-codes); stack decided in ADR-010 (TypeScript) |
+| Skills | Shop owner is a software developer (codes or vibe-codes); stack is TypeScript (see PROJECT-STRUCTURE.md) |
 | Infrastructure | Phase 1 local; later prefer a free deployment platform |
 
 At this scale, AI and infrastructure cost are not the main constraint. The main constraint is fetching 1688 data reliably and correctly.
@@ -274,4 +274,4 @@ See `docs/plan/P0-FINDINGS.md` for the field map.
 | 卖家 / 供应商 | Người bán | Seller / Supplier |
 | 物流单号 | Mã vận đơn | Tracking number |
 
-Full glossary: 07-GLOSSARY.md.
+

@@ -6,7 +6,7 @@ Cục Bông Inbound is the internal purchasing tool of the Cục Bông shop. It 
 
 ## 1. Principles
 
-1. **Thin extension.** The extension only collects and sends **raw data** (order API JSON response, snapshot API JSON response) to the server. It never parses. The only logic it has is a URL allowlist and a success check on captured responses (`lib/capture-filter.ts`).
+1. **Thin extension.** The extension only collects and sends **raw data** (order API JSON response, snapshot API JSON response) to the server. It never parses. The only logic it has is a URL allowlist and a success check on captured responses (`lib/capture/capture-filter.ts`).
 2. **Server is the hub.** It stores raw payloads, parses them, calls AI, builds Excel, holds the AI API key, and serves the web SPA on the same localhost port.
 3. **One contract.** All data types and API schemas live in `packages/core` (Zod). Apps only import from it.
 
@@ -36,9 +36,9 @@ cucbong-inbound/
 ├─ packages/
 │  └─ core/                 # Shared Zod schemas + contracts
 │     └─ src/
-│        ├─ models/         # Order, OrderLine, Product, SeoContent
-│        ├─ api/            # Server request/response schemas (ingest, health, …)
-│        └─ index.ts
+│        ├─ models/         # money, order (Order, OrderLine), product; SeoContent comes in M2 (M1/T2: tests written, schemas in progress)
+│        ├─ api/            # ingest, responses (health, order list/detail), settings
+│        └─ index.ts        # public exports of core
 ├─ apps/
 │  ├─ extension/            # WXT, Chrome MV3
 │  │  ├─ entrypoints/
@@ -46,26 +46,42 @@ cucbong-inbound/
 │  │  │  ├─ order.content.ts        # isolated world: keeps entries, answers popup; later "Get this order" button, progress (the snapshot loop itself lives in the background worker)
 │  │  │  ├─ background.ts           # (planned) send queue, connection badge
 │  │  │  └─ popup/                  # P0: list + download JSON; later status, pairing token input
-│  │  └─ lib/               # messages.ts, capture-filter.ts, network-observer.ts, capture-store.ts, capture-export.ts, snapshot-{config,targets,queue,runner,storage}.ts, captcha-detector.ts (P0); later server client
+│  │  └─ lib/
+│  │     ├─ messages.ts        # message types between popup, content scripts and worker
+│  │     ├─ capture/           # capture-filter, network-observer, capture-store, capture-export
+│  │     └─ snapshot/          # snapshot-{config,targets,queue,runner,storage}, captcha-detector
+│  │                           # later (M1/T7): server/ client for the localhost API
 │  ├─ server/               # Hono on Node
 │  │  ├─ src/
-│  │  │  ├─ routes/         # ingest, orders, products, settings, export
-│  │  │  ├─ parsers/1688/   # raw JSON/HTML → core models (ONLY place that knows 1688 formats)
-│  │  │  ├─ db/             # Drizzle schema, migrations, repositories
-│  │  │  ├─ ai/             # translateOrder(), writeSeo(), default prompts
-│  │  │  ├─ excel/          # 4-sheet workbook builder
-│  │  │  └─ index.ts
-│  │  └─ test/fixtures/     # copied from 05-SAMPLES (personal data masked)
+│  │  │  ├─ config.ts       # reads .env (port, DB path); done (M1/T1)
+│  │  │  ├─ index.ts        # entry; placeholder until the Hono app (M1/T6)
+│  │  │  ├─ routes/         # (M1/T6) ingest, orders, settings, export: wiring only
+│  │  │  ├─ services/       # (M1/T6) use cases such as ingest-service; created with T6, not before
+│  │  │  ├─ parsers/1688/   # (M1/T3-T4) raw JSON → core models (ONLY place that knows 1688 formats)
+│  │  │  ├─ db/             # (M1/T5) Drizzle schema, migrations, repositories
+│  │  │  ├─ ai/             # (M1/T9) translator; (M2) SEO writer, default prompts
+│  │  │  └─ excel/          # (M1/T10) 4-sheet workbook builder
+│  │  └─ test/fixtures/
+│  │     ├─ 1688/           # masked mock fixtures (order-1.json, snapshot-1.json), committed
+│  │     └─ raw/            # real captures, gitignored, never read by Claude
 │  └─ web/                  # React + Vite SPA
 │     └─ src/
-│        ├─ pages/          # Orders, OrderDetail, SeoReview, Settings
+│        ├─ pages/          # (M1/T11) Orders, OrderDetail, Settings; SeoReview in M2
 │        ├─ components/
 │        └─ api/            # server client (TanStack Query)
-├─ data/                    # app.db (SQLite), gitignored
+├─ data/                    # app.db (SQLite), gitignored, created at runtime
 ├─ docs/                    # product/, engineering/, plan/ (see docs/README.md)
-├─ package.json             # root scripts: dev, start, test, build
+├─ scripts/                 # mask-fixture.mjs (turns a raw capture into a masked fixture)
+├─ .claude/                 # settings.json + hooks: guard.mjs (secrets, personal data), branch-guard.mjs (branches)
+├─ package.json             # root scripts: dev, build, test, typecheck (`start` comes with T6)
+├─ tsconfig.base.json       # shared strict TypeScript config
+├─ vitest.config.ts         # one Vitest runner for the whole repo
 └─ pnpm-workspace.yaml
 ```
+
+Folders marked `(M1/Tn)` are planned: until then they hold only a `.gitkeep` (server, web) or do not exist yet. Create them in the task that fills them.
+
+**Folder rules:** group by feature when a folder passes about 8 files; no empty folders or `.gitkeep` ahead of time (the existing ones go away when their task adds real files); `entrypoints/`, `routes/`, `pages/` are wiring only (see `CODING-GUIDELINES.md`).
 
 ## 4. Responsibilities
 
@@ -98,11 +114,11 @@ Each part depends only on `core`. Extension and web never import each other.
 
 | Topic | Convention |
 | --- | --- |
-| Root scripts | `pnpm dev` (server + web with HMR; extension builds to `apps/extension/.output`, load unpacked) · `pnpm start` (one Node process serves API + SPA) · `pnpm test` · `pnpm build` |
+| Root scripts | Now: `pnpm dev` (runs each package's `dev`) · `pnpm test` · `pnpm typecheck` · `pnpm build`. Planned (M1/T6, T11): `pnpm start` (one Node process serves API + SPA); the extension builds to `apps/extension/.output`, load unpacked |
 | Local port | One port for API + SPA, e.g. `5688` (assumption, configurable via `.env`) |
 | Extension ↔ server | `host_permissions` for `http://localhost:<port>/*`; every ingest request carries a pairing token generated by the server and pasted once into the extension popup |
-| Config | `.env` in `apps/server` (port, DB path). AI API key and pairing token stored in the `settings` table, masked in UI, never committed |
-| Naming | Files `kebab-case.ts`; React components `PascalCase.tsx`; model fields in English (`orderId`, `unitPrice`); UI labels in Vietnamese |
+| Config | `.env` in `apps/server` (port, DB path; template `.env.example`, read by `src/config.ts`). AI API key and pairing token stored in the `settings` table, masked in UI, never committed |
+| Naming | Files `kebab-case.ts`; React components `PascalCase.tsx`; model fields in English with common words and units in the name (`orderId`, `unitPriceFen`, `delayMs`, `hasAiKey`); UI labels in Vietnamese |
 | Tests | Co-located `*.test.ts`; parser tests use fixtures in `apps/server/test/fixtures/1688` |
 | Gitignore | `data/`, `.env`, `.output/`, `node_modules/`, `test/fixtures/raw/` |
 | Dependencies | `extension` → `core`; `web` → `core`; `server` → `core`; never the reverse |
@@ -114,7 +130,7 @@ Each part depends only on `core`. Extension and web never import each other.
 - Never add to cart, order or pay automatically.
 - Snapshots: only for the order being viewed, sequential, with delay, stop on captcha. No bulk scraping.
 
-## 8. Open points (to confirm during the P0 spike)
+## 8. Open points (P0 spike ended; the rest are M1 tasks)
 
 - [x] Snapshot pages are client-rendered (mtop), so fetching HTML from the content script or server does not work; open real tabs and capture with the hook (see `P0-FINDINGS.md`).
 - [x] Where the snapshot tab loop runs: **background service worker** (decided Dec 11, 2026). Queue persisted in `chrome.storage` (worker is killed when idle), one tab at a time, content script/hook only reports the result per entry. Server and offscreen document rejected (see `P0-SPIKE.md` T4). Tested in real Chrome Dec 11, 2026: random 2–4.5 s delay, no captcha seen on snapshot pages; captcha pauses the loop and the user solves it by hand.
