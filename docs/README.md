@@ -12,6 +12,7 @@
 | `plan/` | `P0-SPIKE.md` | Task breakdown for the extension spike (done) |
 | `plan/` | `P0-FINDINGS.md` | What we learned about real 1688 data |
 | `plan/` | `M1-ORDER-TO-EXCEL.md` | Detailed M1 tasks T1–T12 and their state |
+| `plan/` | `M2-SEO-CONTENT.md` | Detailed M2 tasks T1–T8, decisions D1–D6 to confirm |
 
 Rule of thumb: `product/` says what and why, `engineering/` says how and what is forbidden, `plan/` says in what order.
 Files refer to each other by file name; each name is unique.

@@ -1,12 +1,12 @@
-import type { OrderDetailResponse, SettingsResponse } from "@cucbong/core";
-import { calculateLandedCost } from "@cucbong/core";
+import type { OrderDetailResponse, OrderPriceItem } from "@cucbong/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type MutableRefObject } from "react";
 import { api } from "../api/client";
-import { formatDate, formatVnd, formatYuan } from "../format";
+import { formatYuan } from "../format";
 import { strings } from "../strings";
 
 const text = strings.detail;
+const AUTOSAVE_DELAY_MS = 500;
 
 function Warnings({ detail }: { detail: OrderDetailResponse }) {
   const { totalMismatch, missingFields } = detail.warnings;
@@ -18,8 +18,32 @@ function Warnings({ detail }: { detail: OrderDetailResponse }) {
   );
 }
 
-function InputsForm({ detail }: { detail: OrderDetailResponse }) {
+// The server stores whole grams; the form shows kilograms.
+function kgToGrams(kg: number | null): number | null {
+  return kg === null ? null : Math.round(kg * 1000);
+}
+
+// Promotions of 0 are noise, so they are left out.
+const isEmptyPromotion = ({ key, amountFen }: OrderPriceItem) => key.endsWith("Promotion") && amountFen === 0;
+
+function PriceSummary({ items }: { items: OrderPriceItem[] }) {
+  return (
+    <ul className="price-summary">
+      {items.filter((item) => !isEmptyPromotion(item)).map(({ key, amountFen }) => (
+        <li key={key}>
+          {text.price[key]}: {formatYuan(amountFen)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Saves by itself shortly after the last keystroke. The page keeps `flushRef` pointing at a function
+// that saves right away, so the export always uses what is typed.
+function InputsForm({ detail, flushRef }: { detail: OrderDetailResponse; flushRef: MutableRefObject<() => Promise<void>> }) {
   const queryClient = useQueryClient();
+  const formRef = useRef<HTMLFormElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [saved, setSaved] = useState(false);
   const save = useMutation({
     mutationFn: (inputs: Parameters<typeof api.updateOrder>[1]) => api.updateOrder(detail.order.orderId, inputs),
@@ -35,22 +59,30 @@ function InputsForm({ detail }: { detail: OrderDetailResponse }) {
     return value === "" ? null : Number(value);
   };
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    setSaved(false);
-    save.mutate({
+  function readInputs(): Parameters<typeof api.updateOrder>[1] {
+    const form = new FormData(formRef.current!);
+    return {
       exchangeRate: number(form, "exchangeRate"),
       warehouseFeeVnd: number(form, "warehouseFeeVnd"),
-      weightGrams: number(form, "weightGrams"),
+      weightGrams: kgToGrams(number(form, "weightKg")),
       notes: String(form.get("notes") ?? "").trim() || null,
-    });
+    };
+  }
+
+  flushRef.current = async () => {
+    clearTimeout(timer.current);
+    if (formRef.current) await save.mutateAsync(readInputs());
+  };
+
+  function onChange() {
+    setSaved(false);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => save.mutate(readInputs()), AUTOSAVE_DELAY_MS);
   }
 
   const { inputs } = detail;
   return (
-    <form onSubmit={onSubmit} className="inputs">
-      <h3>{text.inputsTitle}</h3>
+    <form ref={formRef} onChange={onChange} onSubmit={(event) => event.preventDefault()} className="inputs">
       <label>
         {text.exchangeRate}
         <input name="exchangeRate" type="number" step="any" min="0" defaultValue={inputs.exchangeRate ?? ""} />
@@ -61,26 +93,21 @@ function InputsForm({ detail }: { detail: OrderDetailResponse }) {
       </label>
       <label>
         {text.weight}
-        <input name="weightGrams" type="number" min="0" defaultValue={inputs.weightGrams ?? ""} />
+        <input name="weightKg" type="number" step="any" min="0" defaultValue={inputs.weightGrams === null ? "" : inputs.weightGrams / 1000} />
       </label>
       <label>
         {text.notes}
         <input name="notes" defaultValue={inputs.notes ?? ""} />
       </label>
-      <button type="submit" disabled={save.isPending}>{text.save}</button>
-      {saved && <span>{text.saved}</span>}
+      {save.isPending && <span>{text.saving}</span>}
+      {saved && !save.isPending && <span>{text.saved}</span>}
       {save.isError && <span className="error">{strings.error(save.error.message)}</span>}
     </form>
   );
 }
 
-function LinesTable({ detail, settings }: { detail: OrderDetailResponse; settings: SettingsResponse }) {
-  const { order, inputs, translations, products } = detail;
-  const costs = calculateLandedCost(order, {
-    exchangeRate: inputs.exchangeRate ?? settings.exchangeRate,
-    warehouseFeeVnd: inputs.warehouseFeeVnd ?? 0,
-    profitMargin: settings.profitMargin,
-  });
+function LinesTable({ detail }: { detail: OrderDetailResponse }) {
+  const { order, translations, products } = detail;
   const snapshotStatus = new Map(products.map((product) => [product.productId, product.snapshotStatus]));
   const head = text.lines;
 
@@ -94,20 +121,24 @@ function LinesTable({ detail, settings }: { detail: OrderDetailResponse; setting
           <th>{head.unitPrice}</th>
           <th>{head.quantity}</th>
           <th>{head.lineTotal}</th>
-          <th>{head.landedUnit}</th>
-          <th>{head.suggested}</th>
           <th>{head.snapshot}</th>
+          <th>{head.images}</th>
         </tr>
       </thead>
       <tbody>
-        {order.lines.map((line, index) => {
-          const cost = costs.lines[index];
+        {order.lines.map((line) => {
           const translation = translations[line.lineId];
           return (
             <tr key={line.lineId}>
               <td><img src={line.imageUrl} alt="" width={48} height={48} referrerPolicy="no-referrer" /></td>
               <td>
-                {line.name}
+                {detail.snapshotUrls[line.lineId] ? (
+                  <a href={detail.snapshotUrls[line.lineId]} target="_blank" rel="noopener noreferrer">
+                    {line.name}
+                  </a>
+                ) : (
+                  line.name
+                )}
                 {translation?.nameVi && <div className="vi">{translation.nameVi}</div>}
               </td>
               <td>
@@ -117,9 +148,10 @@ function LinesTable({ detail, settings }: { detail: OrderDetailResponse; setting
               <td>{formatYuan(line.unitPriceFen)}</td>
               <td>{line.quantity}</td>
               <td>{formatYuan(line.lineTotalFen)}</td>
-              <td>{cost ? formatVnd(cost.landedUnitVnd) : ""}</td>
-              <td>{cost ? formatVnd(cost.suggestedPriceVnd) : ""}</td>
               <td>{snapshotStatus.get(line.productId) === "found" ? text.snapshotFound : text.snapshotMissing}</td>
+              <td>
+                <a className="button" href={api.imagesUrl(order.orderId, line.productId)}>{text.downloadImages}</a>
+              </td>
             </tr>
           );
         })}
@@ -129,39 +161,37 @@ function LinesTable({ detail, settings }: { detail: OrderDetailResponse; setting
 }
 
 export function OrderDetailPage({ orderId, onBack }: { orderId: string; onBack: () => void }) {
-  const queryClient = useQueryClient();
   const order = useQuery({ queryKey: ["order", orderId], queryFn: () => api.getOrder(orderId) });
-  const settings = useQuery({ queryKey: ["settings"], queryFn: api.getSettings });
-  const translate = useMutation({
-    mutationFn: () => api.translateOrder(orderId),
-    onSuccess: (updated) => queryClient.setQueryData(["order", orderId], updated),
-  });
+  const flushInputs = useRef<() => Promise<void>>(async () => {});
+  const [exporting, setExporting] = useState(false);
 
-  if (order.isPending || settings.isPending) return <p>{strings.loading}</p>;
+  // Save what is typed first, so the file uses it; then let the browser download.
+  async function onExport() {
+    setExporting(true);
+    try {
+      await flushInputs.current();
+      window.location.href = api.exportUrl(orderId);
+    } catch {
+      // The form shows the save error; no file is downloaded.
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  if (order.isPending) return <p>{strings.loading}</p>;
   if (order.isError) return <p className="error">{order.error.message === "Order not found" ? text.notFound : strings.error(order.error.message)}</p>;
-  if (settings.isError) return <p className="error">{strings.error(settings.error.message)}</p>;
 
   const detail = order.data;
   return (
     <section>
       <button onClick={onBack}>{text.back}</button>
-      <h2>{detail.order.orderId}</h2>
-      <p>
-        {text.seller}: {detail.order.sellerName ?? "-"} · {text.paidAt}: {formatDate(detail.order.paidAt)} · {text.tracking}: {detail.order.trackingNumber ?? "-"}
-      </p>
-      <p>
-        {text.shipping}: {formatYuan(detail.order.shippingFeeFen)} · {text.discount}: {formatYuan(detail.order.discountFen)} · {text.totalPaid}: {formatYuan(detail.order.totalPaidFen)}
-      </p>
+      <PriceSummary items={detail.priceSummary} />
       <Warnings detail={detail} />
-      <InputsForm key={JSON.stringify(detail.inputs)} detail={detail} />
-      <div className="actions">
-        <button onClick={() => translate.mutate()} disabled={translate.isPending}>
-          {translate.isPending ? text.translating : text.translate}
-        </button>
-        <a className="button" href={api.exportUrl(orderId)}>{text.exportExcel}</a>
-        {translate.isError && <span className="error">{strings.error(translate.error.message)}</span>}
+      <div className="inputs-row">
+        <InputsForm detail={detail} flushRef={flushInputs} />
+        <button onClick={onExport} disabled={exporting}>{text.exportExcel}</button>
       </div>
-      <LinesTable detail={detail} settings={settings.data} />
+      <LinesTable detail={detail} />
     </section>
   );
 }

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extension, translates to Vietnamese, generates Shopee SEO content with AI, and exports a 4-sheet Excel. Single user.
+Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extension, translates to Vietnamese, generates Shopee SEO content with AI, and exports a single-sheet Excel (order key/value rows, then items). Single user.
 
 **Status (Dec 11, 2026):** phase **M1 (order to Excel) is done** and merged to `main`; next is **M2 (SEO content)**. P0 (extension spike) is done and approved; findings in `docs/plan/P0-FINDINGS.md`. M1/T1 tooling is done; T2 (core schemas), T3 (order parser) and T4 (snapshot parser + product merge), both in `apps/server/src/parsers/1688/`, are done. T5–T11 (database, Hono API, extension→server, cost, translation, Excel, web) are built, and T12 (real-order acceptance) was accepted by the user's manual run. Task plan and state: `docs/plan/M1-ORDER-TO-EXCEL.md`. Extension (capture + snapshot loop) works and is tested in Chrome; `apps/server` (Hono + SQLite) and `apps/web` (React) are implemented. Fixtures: masked `order-1.json` and `snapshot-1.json` in `apps/server/test/fixtures/1688/`.
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { moneySchema } from "../models/money";
-import { orderSchema } from "../models/order";
+import { orderPriceItemSchema, orderSchema } from "../models/order";
 import { productSchema } from "../models/product";
 
 export const healthResponseSchema = z.object({
@@ -14,6 +14,9 @@ export const orderListResponseSchema = z.object({
       orderId: z.string().min(1),
       paidAt: z.iso.datetime(),
       lineCount: z.number().int().nonnegative(),
+      firstImageUrl: z.string().nullable().default(null),
+      // Link to the order page on 1688.
+      orderUrl: z.string().nullable().default(null),
       totalPaidFen: moneySchema,
     }),
   ),
@@ -43,6 +46,10 @@ export const orderDetailResponseSchema = z.object({
     .record(z.string(), z.object({ nameVi: z.string().nullable(), variantVi: z.string().nullable() }))
     .default({}),
   warnings: warningsSchema.default({ missingFields: [], totalMismatch: null }),
+  trackingNumbers: z.array(z.string()).default([]),
+  // Snapshot page on 1688 for each order line, by lineId.
+  snapshotUrls: z.record(z.string(), z.string()).default({}),
+  priceSummary: z.array(orderPriceItemSchema).default([]),
 });
 
 export type OrderInputs = z.infer<typeof orderInputsSchema>;

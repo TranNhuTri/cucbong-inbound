@@ -1,5 +1,5 @@
 export { moneySchema } from "./models/money";
-export { orderLineSchema, orderSchema, type Order, type OrderLine } from "./models/order";
+export { orderLineSchema, orderPriceItemSchema, orderSchema, type Order, type OrderLine, type OrderPriceItem } from "./models/order";
 export { productSchema, type Product } from "./models/product";
 export { ingestRequestSchema, type IngestRequest } from "./api/ingest";
 export {

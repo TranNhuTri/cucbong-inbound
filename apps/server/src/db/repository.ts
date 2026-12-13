@@ -1,5 +1,5 @@
 import type { Order, OrderInputs, Product } from "@cucbong/core";
-import { asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { Database } from "./database";
 import { orderLines, orders, products, rawPayloads, settings } from "./schema";
 
@@ -139,11 +139,18 @@ export function createRepository(db: Database) {
           orderId: orders.orderId,
           paidAt: orders.paidAt,
           totalPaidFen: orders.totalPaidFen,
-          lineCount: sql<number>`(select count(*) from ${orderLines} where ${orderLines.orderId} = ${orders.orderId})`,
+          // Written out in full: drizzle drops the table name from columns in a select, which made every order count all lines.
+          lineCount: sql<number>`(select count(*) from order_lines where order_lines.order_id = orders.order_id)`,
         })
         .from(orders)
         .orderBy(desc(orders.paidAt));
       return rows.map((row) => ({ ...row, lineCount: Number(row.lineCount) }));
+    },
+
+    // Image of the first line of every order, by orderId.
+    async getFirstImageUrls(): Promise<Record<string, string>> {
+      const rows = await db.select({ orderId: orderLines.orderId, imageUrl: orderLines.imageUrl }).from(orderLines).where(eq(orderLines.position, 0));
+      return Object.fromEntries(rows.map((row) => [row.orderId, row.imageUrl]));
     },
 
     async getOrder(orderId: string): Promise<StoredOrder | undefined> {
@@ -198,6 +205,17 @@ export function createRepository(db: Database) {
       const existing = await db.query.orders.findFirst({ where: eq(orders.orderId, orderId) });
       if (!existing) return false;
       if (Object.keys(inputs).length > 0) await db.update(orders).set(inputs).where(eq(orders.orderId, orderId));
+      return true;
+    },
+
+    // Removes the order, its lines and its raw capture (it holds the buyer's contact details).
+    // Products stay: other orders may use them. Returns false when the order does not exist.
+    async deleteOrder(orderId: string): Promise<boolean> {
+      const existing = await db.query.orders.findFirst({ where: eq(orders.orderId, orderId) });
+      if (!existing) return false;
+      await db.delete(orderLines).where(eq(orderLines.orderId, orderId));
+      await db.delete(rawPayloads).where(and(eq(rawPayloads.type, "order"), eq(rawPayloads.externalId, orderId)));
+      await db.delete(orders).where(eq(orders.orderId, orderId));
       return true;
     },
 

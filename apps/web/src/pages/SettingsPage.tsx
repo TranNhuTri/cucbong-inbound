@@ -18,6 +18,10 @@ function PairingToken() {
   );
 }
 
+// The server stores the margin as a fraction (0.3); the form shows a percent (30).
+const fractionToPercent = (fraction: number): number => Number((fraction * 100).toFixed(4));
+const percentToFraction = (percent: number): number => Number((percent / 100).toFixed(6));
+
 export function SettingsPage() {
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.getSettings });
@@ -42,7 +46,7 @@ export function SettingsPage() {
     save.mutate({
       ...(aiKey ? { aiKey } : {}),
       exchangeRate: Number(form.get("exchangeRate")),
-      profitMargin: Number(form.get("profitMargin")),
+      profitMargin: percentToFraction(Number(form.get("profitMargin"))),
     });
     event.currentTarget.reset();
   }
@@ -63,7 +67,7 @@ export function SettingsPage() {
         </label>
         <label>
           {text.profitMargin}
-          <input name="profitMargin" type="number" step="any" min="0" defaultValue={current.profitMargin} />
+          <input name="profitMargin" type="number" step="any" min="0" defaultValue={fractionToPercent(current.profitMargin)} />
         </label>
         <button type="submit" disabled={save.isPending}>{text.save}</button>
         {saved && <span>{text.saved}</span>}
