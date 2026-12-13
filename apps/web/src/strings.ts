@@ -1,9 +1,11 @@
 // All Vietnamese UI text in one place, so it is easy to change.
 export const strings = {
   appName: "Cục Bông Inbound",
-  nav: { orders: "Đơn hàng", settings: "Cài đặt" },
+  brandName: "Cục Bông",
+  nav: { orders: "Đơn hàng", settings: "Cài đặt", hideSidebar: "Ẩn thanh bên", showSidebar: "Hiện thanh bên" },
   orders: {
     title: "Đơn hàng đã nhập",
+    count: (n: number) => `${n} đơn`,
     empty: "Chưa có đơn nào. Mở đơn trên 1688, bấm tiện ích Cục Bông và gửi đơn lên máy chủ.",
     columns: { index: "#", orderId: "Mã đơn", paidAt: "Ngày thanh toán", lineCount: "Số lượng sản phẩm", total: "Đã trả" },
     open: "Chi tiết",
@@ -12,7 +14,9 @@ export const strings = {
     confirmDelete: (orderId: string) => `Xóa đơn ${orderId}? Việc này không hoàn tác được.`,
   },
   detail: {
-    back: "← Danh sách",
+    back: "Danh sách đơn",
+    title: (orderId: string) => `Đơn ${orderId}`,
+    priceTitle: "Tổng quan thanh toán",
     price: {
       goodsTotal: "Tổng tiền hàng",
       shipping: "Phí vận chuyển",
@@ -49,6 +53,7 @@ export const strings = {
   },
   settings: {
     title: "Cài đặt",
+    generalTitle: "Thiết lập chung",
     aiKey: "Khóa AI",
     aiKeyPlaceholder: "Dán khóa mới để thay",
     aiKeyCurrent: (hint: string) => `Đang dùng khóa ${hint}`,

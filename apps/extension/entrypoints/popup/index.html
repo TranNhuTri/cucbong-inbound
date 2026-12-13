@@ -4,23 +4,31 @@
     <meta charset="utf-8" />
     <title>Cục Bông Inbound</title>
     <style>
-      body { font: 13px system-ui, sans-serif; width: 480px; margin: 0; padding: 12px; }
-      h1 { font-size: 15px; margin: 0 0 8px; }
+      :root { --page: #fffdf2; --brand: #f8d878; --brand-strong: #f2c85b; --brand-soft: #fdf1c4; --ink: #684828; --ink-soft: #9a8068; --line: #d8c896; --danger: #d93a3a; }
+      body { font: 13px "Be Vietnam Pro", system-ui, sans-serif; width: 480px; margin: 0; padding: 0 12px 12px; background: var(--page); color: var(--ink); }
+      header { display: flex; align-items: center; gap: 10px; margin: 0 -12px 8px; padding: 10px 12px; background: #fbf8d9; border-bottom: 1px solid var(--line); }
+      header img { width: 28px; height: 28px; border-radius: 50%; }
+      h1 { font-size: 15px; margin: 0; }
+      h2 { font-size: 13px; margin: 14px 0 6px; font-weight: 600; }
       .bar { display: flex; gap: 8px; margin-bottom: 8px; }
-      button { padding: 6px 10px; cursor: pointer; }
-      #status { color: #666; margin-bottom: 8px; }
-      h2 { font-size: 13px; margin: 12px 0 6px; }
+      input { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; }
+      input:focus { outline: 2px solid var(--brand); border-color: var(--ink); }
+      button { padding: 6px 12px; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-weight: 500; }
+      button:hover:not(:disabled) { background: var(--brand-soft); }
+      button#server-save, button#snap-start { background: var(--brand); border-color: var(--brand); }
+      button#server-save:hover, button#snap-start:hover { background: var(--brand-strong); }
+      #status { color: var(--ink-soft); margin-bottom: 8px; }
       #snapshot-status, #server-status { margin-bottom: 8px; }
-      #server-status.bad { color: #b00020; }
-      #snapshot-status.alert { color: #b00020; font-weight: 600; }
-      #list { max-height: 360px; overflow: auto; border: 1px solid #ddd; }
-      .row { display: flex; gap: 8px; padding: 4px 6px; border-bottom: 1px solid #eee; }
+      #server-status.bad { color: var(--danger); }
+      #snapshot-status.alert { color: var(--danger); font-weight: 600; }
+      #list { max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+      .row { display: flex; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
       .row .url { flex: 1; word-break: break-all; }
-      .row .size { white-space: nowrap; color: #666; }
+      .row .size { white-space: nowrap; color: var(--ink-soft); }
     </style>
   </head>
   <body>
-    <h1>Cục Bông Inbound</h1>
+    <header><img src="/icon/48.png" alt="" /><h1>Cục Bông Inbound</h1></header>
     <h2>Máy chủ</h2>
     <div id="server-status"></div>
     <div class="bar">

@@ -1,34 +1,33 @@
-:root {
-  --yellow: #fff6d5;
-  --brown: #6f4029;
-  --brown-soft: #a8876f;
-  --line: #e6d9b8;
-  --danger: #b00020;
+@import "tailwindcss";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+
+/* Brand palette taken from assets/brand/logo.webp: cream background, yellow chick, brown lettering, red heart. */
+@theme {
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  --color-page: #fffdf2;
+  --color-surface: #ffffff;
+  --color-sidebar: #fbf8d9;
+  --color-brand: #f8d878;
+  --color-brand-strong: #f2c85b;
+  --color-brand-soft: #fdf1c4;
+  --color-ink: #684828;
+  --color-ink-soft: #9a8068;
+  --color-line: #d8c896;
+  --color-danger: #d93a3a;
+  --color-danger-soft: #fdeaea;
+  --color-success: #2f7d4f;
+  --color-success-soft: #e6f4ea;
+  --radius-card: 0.75rem;
 }
 
-body { font: 14px Nunito, system-ui, sans-serif; margin: 0; color: var(--brown); background: #fffdf6; }
-h2, h3 { color: var(--brown); }
-header { display: flex; gap: 24px; align-items: center; padding: 10px 20px; background: var(--yellow); border-bottom: 1px solid var(--brown); }
-nav { display: flex; gap: 8px; }
-main { padding: 16px 20px; max-width: 1200px; }
-button, a.button { white-space: nowrap; padding: 6px 12px; cursor: pointer; border: 1px solid var(--brown); border-radius: 6px; background: var(--yellow); color: var(--brown); text-decoration: none; font: inherit; font-weight: 600; }
-button:hover:not(:disabled), a.button:hover { background: var(--brown); color: var(--yellow); }
-button:disabled { cursor: default; opacity: 0.5; }
-table { border-collapse: collapse; width: 100%; margin-top: 12px; }
-th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
-th { white-space: nowrap; background: var(--yellow); border-bottom: 1px solid var(--brown); }
-.vi { color: var(--brown-soft); margin-top: 2px; }
-.warning { color: var(--danger); font-weight: 600; }
-.error { color: var(--danger); }
-.inputs { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 12px 0; }
-.inputs label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
-input { padding: 5px 8px; border: 1px solid var(--brown); border-radius: 6px; background: #fff; color: var(--brown); font: inherit; }
-input:focus { outline: 2px solid var(--yellow); border-color: var(--brown); }
-.actions { display: flex; gap: 12px; align-items: center; margin: 12px 0; }
-.token { display: block; margin-top: 8px; padding: 8px; background: var(--yellow); word-break: break-all; }
-.price-summary { list-style: none; padding: 0; margin: 0.5rem 0; }
-td a.button { display: inline-block; margin: 4px 0 4px 8px; }
-td button.danger { margin-left: 8px; border-color: var(--danger); color: var(--danger); background: #fff; }
-td button.danger:hover:not(:disabled) { background: var(--danger); color: #fff; }
-a { color: var(--brown); font-weight: 600; }
-.inputs-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+@layer base {
+  body {
+    @apply bg-page font-sans text-sm text-ink antialiased;
+  }
+  a {
+    @apply font-medium text-ink underline-offset-2 hover:underline;
+  }
+}
