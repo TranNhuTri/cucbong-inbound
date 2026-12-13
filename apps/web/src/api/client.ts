@@ -31,9 +31,11 @@ export const api = {
   getOrder: (orderId: string): Promise<OrderDetailResponse> => call(`/orders/${orderId}`, orderDetailResponseSchema),
   updateOrder: (orderId: string, inputs: UpdateOrderInputsRequest): Promise<OrderDetailResponse> =>
     call(`/orders/${orderId}`, orderDetailResponseSchema, json("PATCH", inputs)),
-  translateOrder: (orderId: string): Promise<OrderDetailResponse> =>
-    call(`/orders/${orderId}/translate`, orderDetailResponseSchema, { method: "POST" }),
+  deleteOrder: (orderId: string): Promise<unknown> => call(`/orders/${orderId}`, z.unknown(), { method: "DELETE" }),
   exportUrl: (orderId: string): string => `/api/orders/${orderId}/export`,
+  // A zip of the product photos: every product, or only one when productId is given.
+  imagesUrl: (orderId: string, productId?: string): string =>
+    `/api/orders/${orderId}/images.zip${productId === undefined ? "" : `?product=${encodeURIComponent(productId)}`}`,
   getSettings: (): Promise<SettingsResponse> => call("/settings", settingsResponseSchema),
   updateSettings: (update: UpdateSettingsRequest): Promise<SettingsResponse> => call("/settings", settingsResponseSchema, json("PUT", update)),
   testAiKey: (): Promise<unknown> => call("/settings/test-key", z.unknown(), { method: "POST" }),
