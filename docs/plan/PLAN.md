@@ -28,7 +28,7 @@ Follows the roadmap in `PRD.md`. Each phase ends with a concrete, checkable resu
 **Done when:** a real order becomes an Excel file with sheets 1, 2, 4.
 
 ## M2: SEO content
-**Scope:** E4 and sheet 3.
+**Scope:** E4 and sheet 3. Task detail and state: `M2-SEO-CONTENT.md` (T1–T8).
 1. AI settings (key stored in `settings` table, masked in UI).
 2. Vercel AI SDK: generate Vietnamese title/description per product. Draft and tune the SEO prompts here on real fixtures (moved from P0).
 3. Review UI: edit, approve, regenerate. Approved content is never overwritten.
