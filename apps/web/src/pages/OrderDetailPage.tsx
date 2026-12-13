@@ -1,19 +1,34 @@
 import type { OrderDetailResponse, OrderPriceItem } from "@cucbong/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type MutableRefObject } from "react";
+import { ArrowLeft, Download, FileSpreadsheet, TriangleAlert } from "lucide-react";
 import { api } from "../api/client";
+import { Badge } from "../components/ui/badge";
+import { Button } from "../components/ui/button";
+import { Card, CardBody, CardHeader, CardTitle } from "../components/ui/card";
+import { Field, Input } from "../components/ui/input";
+import { Table, Td, Th, Tr } from "../components/ui/table";
 import { formatYuan } from "../format";
 import { strings } from "../strings";
 
 const text = strings.detail;
 const AUTOSAVE_DELAY_MS = 500;
 
+function Warning({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex items-center gap-2 rounded-lg bg-danger-soft px-4 py-2.5 font-medium text-danger">
+      <TriangleAlert className="size-4 shrink-0" />
+      {children}
+    </p>
+  );
+}
+
 function Warnings({ detail }: { detail: OrderDetailResponse }) {
   const { totalMismatch, missingFields } = detail.warnings;
   return (
     <>
-      {totalMismatch && <p className="warning">{text.warningTotal(formatYuan(totalMismatch.expectedFen), formatYuan(totalMismatch.actualFen))}</p>}
-      {missingFields.length > 0 && <p className="warning">{text.warningFields(missingFields.join(", "))}</p>}
+      {totalMismatch && <Warning>{text.warningTotal(formatYuan(totalMismatch.expectedFen), formatYuan(totalMismatch.actualFen))}</Warning>}
+      {missingFields.length > 0 && <Warning>{text.warningFields(missingFields.join(", "))}</Warning>}
     </>
   );
 }
@@ -28,13 +43,19 @@ const isEmptyPromotion = ({ key, amountFen }: OrderPriceItem) => key.endsWith("P
 
 function PriceSummary({ items }: { items: OrderPriceItem[] }) {
   return (
-    <ul className="price-summary">
-      {items.filter((item) => !isEmptyPromotion(item)).map(({ key, amountFen }) => (
-        <li key={key}>
-          {text.price[key]}: {formatYuan(amountFen)}
-        </li>
-      ))}
-    </ul>
+    <Card>
+      <CardHeader>
+        <CardTitle>{text.priceTitle}</CardTitle>
+      </CardHeader>
+      <dl className="grid gap-x-8 gap-y-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
+        {items.filter((item) => !isEmptyPromotion(item)).map(({ key, amountFen }) => (
+          <div key={key}>
+            <dt className="text-xs text-ink-soft">{text.price[key]}</dt>
+            <dd className={key === "totalPaid" ? "text-lg font-semibold" : "font-medium"}>{formatYuan(amountFen)}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
   );
 }
 
@@ -82,26 +103,24 @@ function InputsForm({ detail, flushRef }: { detail: OrderDetailResponse; flushRe
 
   const { inputs } = detail;
   return (
-    <form ref={formRef} onChange={onChange} onSubmit={(event) => event.preventDefault()} className="inputs">
-      <label>
-        {text.exchangeRate}
-        <input name="exchangeRate" type="number" step="any" min="0" defaultValue={inputs.exchangeRate ?? ""} />
-      </label>
-      <label>
-        {text.warehouseFee}
-        <input name="warehouseFeeVnd" type="number" min="0" defaultValue={inputs.warehouseFeeVnd ?? ""} />
-      </label>
-      <label>
-        {text.weight}
-        <input name="weightKg" type="number" step="any" min="0" defaultValue={inputs.weightGrams === null ? "" : inputs.weightGrams / 1000} />
-      </label>
-      <label>
-        {text.notes}
-        <input name="notes" defaultValue={inputs.notes ?? ""} />
-      </label>
-      {save.isPending && <span>{text.saving}</span>}
-      {saved && !save.isPending && <span>{text.saved}</span>}
-      {save.isError && <span className="error">{strings.error(save.error.message)}</span>}
+    <form ref={formRef} onChange={onChange} onSubmit={(event) => event.preventDefault()} className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Field label={text.exchangeRate}>
+        <Input name="exchangeRate" type="number" step="any" min="0" defaultValue={inputs.exchangeRate ?? ""} />
+      </Field>
+      <Field label={text.warehouseFee}>
+        <Input name="warehouseFeeVnd" type="number" min="0" defaultValue={inputs.warehouseFeeVnd ?? ""} />
+      </Field>
+      <Field label={text.weight}>
+        <Input name="weightKg" type="number" step="any" min="0" defaultValue={inputs.weightGrams === null ? "" : inputs.weightGrams / 1000} />
+      </Field>
+      <Field label={text.notes}>
+        <Input name="notes" defaultValue={inputs.notes ?? ""} />
+      </Field>
+      <p className="text-xs text-ink-soft sm:col-span-2 lg:col-span-4">
+        {save.isPending && text.saving}
+        {saved && !save.isPending && text.saved}
+        {save.isError && <span className="text-danger">{strings.error(save.error.message)}</span>}
+      </p>
     </form>
   );
 }
@@ -112,26 +131,26 @@ function LinesTable({ detail }: { detail: OrderDetailResponse }) {
   const head = text.lines;
 
   return (
-    <table>
+    <Table>
       <thead>
         <tr>
-          <th>{head.image}</th>
-          <th>{head.name}</th>
-          <th>{head.variant}</th>
-          <th>{head.unitPrice}</th>
-          <th>{head.quantity}</th>
-          <th>{head.lineTotal}</th>
-          <th>{head.snapshot}</th>
-          <th>{head.images}</th>
+          <Th>{head.image}</Th>
+          <Th>{head.name}</Th>
+          <Th>{head.variant}</Th>
+          <Th>{head.unitPrice}</Th>
+          <Th>{head.quantity}</Th>
+          <Th>{head.lineTotal}</Th>
+          <Th>{head.snapshot}</Th>
+          <Th>{head.images}</Th>
         </tr>
       </thead>
       <tbody>
         {order.lines.map((line) => {
           const translation = translations[line.lineId];
           return (
-            <tr key={line.lineId}>
-              <td><img src={line.imageUrl} alt="" width={48} height={48} referrerPolicy="no-referrer" /></td>
-              <td>
+            <Tr key={line.lineId}>
+              <Td><img src={line.imageUrl} alt="" width={48} height={48} referrerPolicy="no-referrer" className="size-12 rounded-md border border-line object-cover" /></Td>
+              <Td>
                 {detail.snapshotUrls[line.lineId] ? (
                   <a href={detail.snapshotUrls[line.lineId]} target="_blank" rel="noopener noreferrer">
                     {line.name}
@@ -139,24 +158,24 @@ function LinesTable({ detail }: { detail: OrderDetailResponse }) {
                 ) : (
                   line.name
                 )}
-                {translation?.nameVi && <div className="vi">{translation.nameVi}</div>}
-              </td>
-              <td>
+                {translation?.nameVi && <div className="text-ink-soft">{translation.nameVi}</div>}
+              </Td>
+              <Td>
                 {line.variant}
-                {translation?.variantVi && <div className="vi">{translation.variantVi}</div>}
-              </td>
-              <td>{formatYuan(line.unitPriceFen)}</td>
-              <td>{line.quantity}</td>
-              <td>{formatYuan(line.lineTotalFen)}</td>
-              <td>{snapshotStatus.get(line.productId) === "found" ? text.snapshotFound : text.snapshotMissing}</td>
-              <td>
-                <a className="button" href={api.imagesUrl(order.orderId, line.productId)}>{text.downloadImages}</a>
-              </td>
-            </tr>
+                {translation?.variantVi && <div className="text-ink-soft">{translation.variantVi}</div>}
+              </Td>
+              <Td>{formatYuan(line.unitPriceFen)}</Td>
+              <Td>{line.quantity}</Td>
+              <Td>{formatYuan(line.lineTotalFen)}</Td>
+              <Td><Badge tone={snapshotStatus.get(line.productId) === "found" ? "success" : "neutral"}>{snapshotStatus.get(line.productId) === "found" ? text.snapshotFound : text.snapshotMissing}</Badge></Td>
+              <Td>
+                <Button variant="ghost" size="sm" asChild><a href={api.imagesUrl(order.orderId, line.productId)}><Download />{text.downloadImages}</a></Button>
+              </Td>
+            </Tr>
           );
         })}
       </tbody>
-    </table>
+    </Table>
   );
 }
 
@@ -179,19 +198,33 @@ export function OrderDetailPage({ orderId, onBack }: { orderId: string; onBack: 
   }
 
   if (order.isPending) return <p>{strings.loading}</p>;
-  if (order.isError) return <p className="error">{order.error.message === "Order not found" ? text.notFound : strings.error(order.error.message)}</p>;
+  if (order.isError) return <p className="text-danger">{order.error.message === "Order not found" ? text.notFound : strings.error(order.error.message)}</p>;
 
   const detail = order.data;
   return (
-    <section>
-      <button onClick={onBack}>{text.back}</button>
-      <PriceSummary items={detail.priceSummary} />
-      <Warnings detail={detail} />
-      <div className="inputs-row">
-        <InputsForm detail={detail} flushRef={flushInputs} />
-        <button onClick={onExport} disabled={exporting}>{text.exportExcel}</button>
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" onClick={onBack} title={text.back} aria-label={text.back}>
+            <ArrowLeft />
+          </Button>
+          <h1 className="text-xl font-semibold">{text.title(orderId)}</h1>
+        </div>
+        <Button variant="primary" onClick={onExport} disabled={exporting}>
+          <FileSpreadsheet />
+          {text.exportExcel}
+        </Button>
       </div>
-      <LinesTable detail={detail} />
-    </section>
+      <Warnings detail={detail} />
+      <PriceSummary items={detail.priceSummary} />
+      <Card>
+        <CardBody>
+          <InputsForm detail={detail} flushRef={flushInputs} />
+        </CardBody>
+      </Card>
+      <Card>
+        <LinesTable detail={detail} />
+      </Card>
+    </div>
   );
 }
