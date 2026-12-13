@@ -62,7 +62,7 @@ cucbong-inbound/
 │  │  │  ├─ parsers/1688/   # raw JSON → core models: order-parser, snapshot-parser, product-merge, links, order-totals (ONLY place that knows 1688 formats)
 │  │  │  ├─ db/             # Drizzle schema, database (opens + migrates), repository
 │  │  │  ├─ ai/             # Translator port + Vercel AI SDK adapter; (M2) SEO writer, default prompts
-│  │  │  └─ excel/          # workbook-builder (4 sheets), image-fetcher
+│  │  │  └─ excel/          # workbook-builder (2 sheets), main-sheet
 │  │  ├─ drizzle/           # generated SQL migrations, committed
 │  │  └─ test/
 │  │     ├─ helpers/        # fixtures.ts: fixture loader for tests
@@ -105,7 +105,7 @@ Each part depends only on `core`. Extension and web never import each other.
                                                                               │  ▲
                                                                translate, SEO │  │ HTTP (same origin)
                                                                               ▼  │
-                                                                     AI provider  Web app ──download──▶ .xlsx (4 sheets)
+                                                                     AI provider  Web app ──download──▶ .xlsx (1 sheet)
 ```
 
 1. User opens a 1688 order detail page; the MAIN-world content script captures the order API response the page itself requests.

@@ -69,7 +69,7 @@ Buying can happen anywhere (1688 web or app). Pulling the order into the tool ha
 | 1. Shopping | Browse, add to cart, pay as usual | Nothing | Computer or phone app |
 | 2. Get order | Open the order detail page, click "Get this order", preview, click "Confirm" | Capture the order API response; read order and lines, build each snapshot link from the line's entry ID; check totals; open each product's snapshot page in turn in a real tab (US-4.1) and capture its response, with a progress bar | Desktop Chrome |
 | 3. Process | Check exchange rate, click "Generate SEO content", approve or edit each product | Translate order info; call AI for products without approved content; put products with warnings on top | Computer |
-| 4. Export | Click "Export Excel", or select several orders for a combined export | Create `1688_<orderId>_<date>.xlsx` with 4 sheets | Computer |
+| 4. Export | Click "Export Excel", or select several orders for a combined export | Create `1688_<orderId>_<date>.xlsx` with 2 sheets: "Đơn" (pricing sheet, 100px item rows) then "Raw" (order key/value rows on top, item table below; Tên (VI) and Phân loại (VI) are GOOGLETRANSLATE formulas) | Computer |
 | 5. Goods arrive | Enter shipping cost and weight in the yellow cells; copy sheet 3 content to Shopee | Excel formulas recalculate landed cost | Computer |
 
 **Ordered on the phone app.** App orders have the same order entries, so the snapshot link is built the same way; just open the order detail page in desktop Chrome.
