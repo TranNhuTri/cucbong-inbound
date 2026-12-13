@@ -23,11 +23,22 @@ Follows the roadmap in `PRD.md`. Each phase ends with a concrete, checkable resu
 7. Web (React + Vite): order list, order detail, settings, download Excel. Served by the server on one port.
 8. Acceptance on 1–2 more real orders.
 
-**State (Dec 11, 2026): M1 is done.** T1–T12 finished; the user ran the flow on real orders (Chrome, AI key, Excel) and accepted it. Next: M2.
+**State (Dec 11, 2026): M1 is done.** T1–T12 finished; the user ran the flow on real orders (Chrome, AI key, Excel) and accepted it. Next: M4 (multi-user and deploy), then M2.
 
 **Done when:** a real order becomes an Excel file with sheets 1, 2, 4.
 
-## M2: SEO content
+## M4: Shared shop workspace and deploy (PROPOSED, awaiting review) — runs NEXT, before M2
+**Order:** the user wants Excel export released to the shop's staff before any AI feature, so M4 comes before M2 (IDs are kept). Per-user AI keys are postponed: translation (M1) keeps using the one global key, manager-only. SEO generation (M2) is not part of the release.
+**Scope:** invite-only accounts (manager/staff), one shared order list for the shop, per-user extension token, snapshot lock, audit log, image download by the extension into per-product folders, SQLite to Neon Postgres, deploy on Render (server + web) + Neon (DB), both free tiers. Task detail: `M4-MULTI-USER-DEPLOY.md` (T1-T8).
+1. Security rules and core schemas; data layer to Postgres with shared-workspace rules (TDD).
+2. Sign-in, invite links, per-user extension token, web users page, one-click pairing.
+3. Extension image download (snapshot page, folders named by product, order preserved); remove server image code.
+4. Render + Neon deploy (measure wake-up times there), DB backup, acceptance with 2-3 staff.
+
+**Done when:** invited staff share one order list on the hosted app, export Excel and download images per product.
+
+## M2: SEO content (after M4)
+**Depends on M4:** runs on the hosted Postgres database and the shared shop workspace (no per-user data); new tables record who approved and when.
 **Scope:** E4 and sheet 3. Task detail and state: `M2-SEO-CONTENT.md` (T1–T8).
 1. AI settings (key stored in `settings` table, masked in UI).
 2. Vercel AI SDK: generate Vietnamese title/description per product. Draft and tune the SEO prompts here on real fixtures (moved from P0).
@@ -41,7 +52,7 @@ Follows the roadmap in `PRD.md`. Each phase ends with a concrete, checkable resu
 - Use on 2-3 real orders, fix bugs.
 
 ## Phase 2 (later)
-Deploy to a free platform; export Shopee bulk-upload template.
+Export Shopee bulk-upload template. (Deploy moved to M4.)
 
 ## Ground rules
 - Thin extension, only `parsers/1688/` knows 1688 formats, types only in `core`.
