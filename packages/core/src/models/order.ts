@@ -24,5 +24,12 @@ export const orderSchema = z.object({
   lines: z.array(orderLineSchema).min(1),
 });
 
+// One price entry at the bottom of an order. The Excel export labels each key.
+export const orderPriceItemSchema = z.object({
+  key: z.enum(["goodsTotal", "shipping", "productPromotion", "shopPromotion", "plusPromotion", "wholesalePromotion", "bybtPromotion", "totalPaid"]),
+  amountFen: moneySchema,
+});
+
+export type OrderPriceItem = z.infer<typeof orderPriceItemSchema>;
 export type OrderLine = z.infer<typeof orderLineSchema>;
 export type Order = z.infer<typeof orderSchema>;

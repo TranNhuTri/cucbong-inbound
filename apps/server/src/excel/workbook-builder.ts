@@ -1,142 +1,99 @@
-import { calculateLandedCost, type OrderDetailResponse } from "@cucbong/core";
+import type { OrderDetailResponse, OrderPriceItem, Product } from "@cucbong/core";
 import ExcelJS from "exceljs";
+import { fillMainSheet } from "./main-sheet";
 
-export interface WorkbookSettings {
-  exchangeRate: number;
-  profitMargin: number;
+// "main" is the purchase / pricing sheet (first); "order" is the plain order data it reads from.
+export const SHEET = { main: "Đơn", order: "Raw" } as const;
+
+const PRICE_LABEL: Record<OrderPriceItem["key"], string> = {
+  goodsTotal: "Tổng tiền hàng",
+  shipping: "Phí vận chuyển",
+  productPromotion: "Ưu đãi sản phẩm",
+  shopPromotion: "Ưu đãi cửa hàng",
+  plusPromotion: "Ưu đãi Plus",
+  wholesalePromotion: "Ưu đãi mua sỉ",
+  bybtPromotion: "Ưu đãi BYBT",
+  totalPaid: "Tổng đã trả",
+};
+
+const ITEM_HEADERS = ["Ảnh", "Tên gốc", "Tên (VI)", "Phân loại gốc", "Phân loại (VI)", "Đơn giá (CNY)", "Số lượng", "Thành tiền (CNY)", "Link sản phẩm", "Link ảnh", "Thông tin thô"];
+
+// One cell per product: the Chinese name, then one "key: value" line for every product attribute.
+export function rawInfo(fallbackName: string, product: Product | undefined): string {
+  const lines = [product?.name || fallbackName, ...(product?.attributes ?? []).map(({ name, value }) => `${name}: ${value}`)];
+  return lines.join("\n");
 }
 
-// Returns the image bytes, or null when the download failed (the cell then shows the URL).
-export type ImageFetcher = (url: string) => Promise<Buffer | null>;
-
-export const SHEET = { orders: "Đơn hàng", items: "Chi tiết hàng", seo: "SEO", parameters: "Tham số" } as const;
-
-const YELLOW = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFF00" } } as const;
-const RATE = `'${SHEET.parameters}'!$B$1`;
-const MARGIN = `'${SHEET.parameters}'!$B$2`;
-const ORDER_FEES = `'${SHEET.orders}'!$N$2`;
+// Every row of the order sheet is 21px high (15.75pt).
+const ROW_HEIGHT_PT = 15.75;
 
 function fenToYuan(fen: number): number {
   return fen / 100;
 }
 
-function styleHeader(sheet: ExcelJS.Worksheet): void {
-  sheet.getRow(1).font = { bold: true };
-  sheet.views = [{ state: "frozen", ySplit: 1 }];
+// Google Sheets translates these cells itself once the file is imported.
+function translateFormula(sourceCell: string, translated: string): ExcelJS.CellFormulaValue {
+  return { formula: `GOOGLETRANSLATE(${sourceCell},"zh","vi")`, result: translated };
 }
 
-function addParametersSheet(workbook: ExcelJS.Workbook, rate: number, margin: number): void {
-  const sheet = workbook.addWorksheet(SHEET.parameters);
-  sheet.columns = [{ width: 28 }, { width: 18 }];
-  sheet.addRow(["Tỷ giá (VND cho 1 CNY)", rate]);
-  sheet.addRow(["Biên lợi nhuận (0.3 = 30%)", margin]);
-  sheet.addRow(["Cách chia phí", "Theo giá trị dòng"]);
-  sheet.getCell("B1").fill = YELLOW;
-  sheet.getCell("B2").fill = YELLOW;
+// Two sheets. The order sheet: key/value rows for the order first (tracking codes spread across the row, one per cell), then a blank row, then the item table.
+export interface OrderSummary {
+  trackingNumbers: string[];
+  priceSummary: OrderPriceItem[];
+  exchangeRate: number;
+  profitMargin: number;
+  // Builds the product page link from a product id (the 1688 format lives in the parsers).
+  productUrl: (productId: string) => string;
 }
 
-function addOrdersSheet(workbook: ExcelJS.Workbook, detail: OrderDetailResponse, rate: number, warehouseFeeVnd: number, totalFeeVnd: number): void {
-  const { order, inputs } = detail;
-  const sheet = workbook.addWorksheet(SHEET.orders);
-  sheet.columns = [
-    { header: "Mã đơn", width: 22 },
-    { header: "Người bán", width: 24 },
-    { header: "Ngày tạo", width: 20 },
-    { header: "Ngày thanh toán", width: 20 },
-    { header: "Mã vận đơn", width: 20 },
-    { header: "Tiền hàng (CNY)", width: 16 },
-    { header: "Phí ship nội địa (CNY)", width: 22 },
-    { header: "Giảm giá (CNY)", width: 16 },
-    { header: "Tổng đã trả (CNY)", width: 18 },
-    { header: "Tiền hàng (VND)", width: 18 },
-    { header: "Phí kho (VND)", width: 16 },
-    { header: "Cân nặng (g)", width: 14 },
-    { header: "Ghi chú", width: 24 },
-    { header: "Tổng phí (VND)", width: 18 },
-  ];
-  styleHeader(sheet);
-  const goodsFen = order.lines.reduce((sum, line) => sum + line.lineTotalFen, 0);
-  const row = sheet.addRow([
-    order.orderId,
-    order.sellerName ?? "",
-    order.createdAt,
-    order.paidAt,
-    order.trackingNumber ?? "",
-    fenToYuan(goodsFen),
-    fenToYuan(order.shippingFeeFen),
-    fenToYuan(order.discountFen),
-    fenToYuan(order.totalPaidFen),
-    { formula: `ROUND(F2*${RATE},0)`, result: Math.round((goodsFen * rate) / 100) },
-    warehouseFeeVnd,
-    inputs.weightGrams ?? "",
-    inputs.notes ?? "",
-    { formula: `ROUND(MAX(0,G2-H2)*${RATE},0)+K2`, result: totalFeeVnd },
-  ]);
-  for (const column of ["K", "L", "M"]) row.getCell(column).fill = YELLOW;
-}
+export async function buildOrderWorkbook(detail: OrderDetailResponse, { trackingNumbers, priceSummary, exchangeRate, profitMargin, productUrl }: OrderSummary): Promise<Buffer> {
+  const { order, translations, products } = detail;
+  const productById = new Map(products.map((product) => [product.productId, product]));
+  const workbook = new ExcelJS.Workbook();
+  const mainSheet = workbook.addWorksheet(SHEET.main);
+  const sheet = workbook.addWorksheet(SHEET.order);
+  sheet.columns = [{ width: 22 }, { width: 36 }, { width: 36 }, { width: 24 }, { width: 24 }, { width: 16 }, { width: 10 }, { width: 18 }, { width: 40 }, { width: 40 }, { width: 60 }];
 
-async function addItemsSheet(workbook: ExcelJS.Workbook, detail: OrderDetailResponse, costs: ReturnType<typeof calculateLandedCost>, fetchImage: ImageFetcher): Promise<void> {
-  const sheet = workbook.addWorksheet(SHEET.items);
-  sheet.columns = [
-    { header: "Ảnh", width: 14 },
-    { header: "Tên gốc", width: 36 },
-    { header: "Tên (VI)", width: 36 },
-    { header: "Phân loại gốc", width: 24 },
-    { header: "Phân loại (VI)", width: 24 },
-    { header: "Đơn giá (CNY)", width: 14 },
-    { header: "Số lượng", width: 10 },
-    { header: "Thành tiền (CNY)", width: 16 },
-    { header: "Tiền hàng (VND)", width: 16 },
-    { header: "Phí phân bổ (VND)", width: 18 },
-    { header: "Giá vốn dòng (VND)", width: 18 },
-    { header: "Giá vốn/đơn vị (VND)", width: 20 },
-    { header: "Giá bán gợi ý (VND)", width: 20 },
-  ];
-  styleHeader(sheet);
+  sheet.addRow(["Mã vận đơn", ...trackingNumbers]);
+  for (const { key, amountFen } of priceSummary) sheet.addRow([PRICE_LABEL[key], fenToYuan(amountFen)]);
+  const keyRows = sheet.rowCount;
+  sheet.getColumn(1).eachCell((cell, row) => {
+    if (row <= keyRows) cell.font = { bold: true };
+  });
+  sheet.addRow([]);
 
-  const last = detail.order.lines.length + 1;
-  const images = new Map<string, Buffer | null>();
-  for (const url of new Set(detail.order.lines.map((line) => line.imageUrl))) images.set(url, await fetchImage(url));
+  const headerRow = sheet.addRow(ITEM_HEADERS);
+  headerRow.font = { bold: true };
 
-  for (const [index, line] of detail.order.lines.entries()) {
-    const rowNumber = index + 2;
-    const cost = costs.lines[index]!;
-    const translation = detail.translations[line.lineId];
-    const image = images.get(line.imageUrl) ?? null;
+  for (const line of order.lines) {
+    const rowNumber = sheet.rowCount + 1;
+    const translation = translations[line.lineId];
     const row = sheet.addRow([
-      image ? "" : line.imageUrl,
+      { formula: `IMAGE(J${rowNumber})`, result: "" },
       line.name,
-      translation?.nameVi ?? "",
+      translateFormula(`B${rowNumber}`, translation?.nameVi ?? ""),
       line.variant,
-      translation?.variantVi ?? "",
+      translateFormula(`D${rowNumber}`, translation?.variantVi ?? ""),
       fenToYuan(line.unitPriceFen),
       line.quantity,
       fenToYuan(line.lineTotalFen),
-      { formula: `ROUND(H${rowNumber}*${RATE},0)`, result: cost.goodsVnd },
-      { formula: `IF(SUM($H$2:$H$${last})=0,0,ROUND(${ORDER_FEES}*H${rowNumber}/SUM($H$2:$H$${last}),0))`, result: cost.feeVnd },
-      { formula: `I${rowNumber}+J${rowNumber}`, result: cost.landedTotalVnd },
-      { formula: `ROUND(K${rowNumber}/G${rowNumber},0)`, result: cost.landedUnitVnd },
-      { formula: `CEILING(L${rowNumber}*(1+${MARGIN}),100)`, result: cost.suggestedPriceVnd },
+      productUrl(line.productId),
+      line.imageUrl,
+      rawInfo(line.name, productById.get(line.productId)),
     ]);
-    if (image) {
-      const imageId = workbook.addImage({ buffer: image as unknown as ExcelJS.Buffer, extension: "jpeg" });
-      sheet.addImage(imageId, { tl: { col: 0, row: rowNumber - 1 }, ext: { width: 70, height: 70 } });
-      row.height = 55;
-    }
+    row.getCell("K").alignment = { wrapText: true, vertical: "top" };
   }
-}
 
-export async function buildOrderWorkbook(detail: OrderDetailResponse, settings: WorkbookSettings, fetchImage: ImageFetcher): Promise<Buffer> {
-  const rate = detail.inputs.exchangeRate ?? settings.exchangeRate;
-  const warehouseFeeVnd = detail.inputs.warehouseFeeVnd ?? 0;
-  const costs = calculateLandedCost(detail.order, { exchangeRate: rate, warehouseFeeVnd, profitMargin: settings.profitMargin });
+  for (let rowNumber = 1; rowNumber <= sheet.rowCount; rowNumber++) sheet.getRow(rowNumber).height = ROW_HEIGHT_PT;
 
-  const workbook = new ExcelJS.Workbook();
-  // Sheet order follows the PRD: 1 orders, 2 items, 3 SEO (filled in M2), 4 parameters.
-  addOrdersSheet(workbook, detail, rate, warehouseFeeVnd, costs.totalFeeVnd);
-  await addItemsSheet(workbook, detail, costs, fetchImage);
-  workbook.addWorksheet(SHEET.seo).addRow(["Nội dung SEO sẽ có ở phiên bản sau (M2)."]);
-  addParametersSheet(workbook, rate, settings.profitMargin);
-  workbook.calcProperties.fullCalcOnLoad = true;
+  const firstItemRow = sheet.rowCount - order.lines.length + 1;
+  fillMainSheet(mainSheet, {
+    detail,
+    priceSummary,
+    exchangeRate,
+    profitMargin,
+    detailRefs: order.lines.map((_, index) => ({ sheetName: SHEET.order, variantViCell: `E${firstItemRow + index}`, imageUrlCell: `J${firstItemRow + index}` })),
+  });
+
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }

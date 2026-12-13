@@ -45,6 +45,29 @@ describe("orders", () => {
     expect(list).toEqual([{ orderId: order.orderId, paidAt: order.paidAt, lineCount: 32, totalPaidFen: 25370 }]);
   });
 
+  it("counts the lines of each order separately", async () => {
+    const small = { ...order, orderId: "small-order", lines: order.lines.slice(0, 3).map((line) => ({ ...line, lineId: `small-${line.lineId}` })) };
+    await repository.saveOrder(order, []);
+    await repository.saveOrder(small, []);
+    const counts = Object.fromEntries((await repository.listOrders()).map((summary) => [summary.orderId, summary.lineCount]));
+    expect(counts).toEqual({ [order.orderId]: 32, "small-order": 3 });
+  });
+
+  it("deletes one order with its lines and raw capture, and leaves the other orders", async () => {
+    const other = { ...order, orderId: "other-order", lines: order.lines.slice(0, 2).map((line) => ({ ...line, lineId: `other-${line.lineId}` })) };
+    await repository.saveOrder(order, []);
+    await repository.saveOrder(other, []);
+    await repository.saveRawPayload({ type: "order", externalId: order.orderId, rawData: { a: 1 }, pageUrl: "https://x.test", receivedAt: "2026-12-11T10:00:00Z" });
+
+    expect(await repository.deleteOrder(order.orderId)).toBe(true);
+
+    expect(await repository.getOrder(order.orderId)).toBeUndefined();
+    expect(await repository.getRawPayload("order", order.orderId)).toBeUndefined();
+    expect((await repository.listOrders()).map((summary) => summary.orderId)).toEqual(["other-order"]);
+    expect((await repository.getOrder("other-order"))?.order.lines).toHaveLength(2);
+    expect(await repository.deleteOrder(order.orderId)).toBe(false);
+  });
+
   it("re-import keeps the fields the user owns and the translations", async () => {
     await repository.saveOrder(order, []);
     await repository.updateOrderInputs(order.orderId, { exchangeRate: 3600, warehouseFeeVnd: 50000, weightGrams: 1200, notes: "check box 3" });

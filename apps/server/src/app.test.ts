@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { ingestResponseSchema, orderDetailResponseSchema, orderListResponseSchema } from "@cucbong/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadOrderBody, loadSnapshotBody } from "../test/helpers/fixtures";
+import { readZip } from "../test/helpers/zip";
 import { createApp } from "./app";
 import { openDatabase } from "./db/database";
 import { createRepository } from "./db/repository";
@@ -24,8 +25,8 @@ beforeEach(async () => {
   app = createApp({
     repo: createRepository(await openDatabase(":memory:")),
     pairingToken: TOKEN,
-    fetchImage: async () => null,
     createTranslator: () => ({ translateToVietnamese: async (texts) => texts.map((text) => `VI:${text}`) }),
+    fetchImage: async () => null,
   });
 });
 
@@ -155,6 +156,15 @@ describe("translation and key test", () => {
   });
 });
 
+describe("DELETE /api/orders/:id", () => {
+  it("removes the order, and answers 404 for an unknown one", async () => {
+    await post("order", loadOrderBody());
+    expect((await app.request("/api/orders/1000000000000000003", { method: "DELETE" })).status).toBe(200);
+    expect((await app.request("/api/orders/1000000000000000003")).status).toBe(404);
+    expect((await app.request("/api/orders/1000000000000000003", { method: "DELETE" })).status).toBe(404);
+  });
+});
+
 describe("GET /api/orders/:id/export", () => {
   it("returns an xlsx file named after the order, and 404 for an unknown order", async () => {
     await post("order", loadOrderBody());
@@ -167,6 +177,45 @@ describe("GET /api/orders/:id/export", () => {
   });
 });
 
+describe("GET /api/orders/:id/images.zip", () => {
+  async function appWithImages(fetchImage: (url: string) => Promise<Buffer | null>) {
+    app = createApp({
+      repo: createRepository(await openDatabase(":memory:")),
+      pairingToken: TOKEN,
+      createTranslator: () => ({ translateToVietnamese: async (texts) => texts }),
+      fetchImage,
+    });
+    await post("order", loadOrderBody());
+  }
+
+  it("zips one numbered folder per product", async () => {
+    await appWithImages(async (url) => Buffer.from(url));
+    const response = await app.request("/api/orders/1000000000000000003/images.zip");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/zip");
+    expect(response.headers.get("content-disposition")).toContain("1688_1000000000000000003_images.zip");
+    const folders = new Set(readZip(Buffer.from(await response.arrayBuffer())).map((file) => file.path.split("/")[0]));
+    expect([...folders]).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+  });
+
+  it("zips only the product asked for, in its own folder", async () => {
+    await appWithImages(async (url) => Buffer.from(url));
+    const detail = orderDetailResponseSchema.parse(await (await app.request("/api/orders/1000000000000000003")).json());
+    const productId = detail.order.lines[0]!.productId;
+    const response = await app.request(`/api/orders/1000000000000000003/images.zip?product=${productId}`);
+    const files = readZip(Buffer.from(await response.arrayBuffer()));
+    expect(files.length).toBeGreaterThan(0);
+    expect(new Set(files.map((file) => file.path.split("/")[0]))).toEqual(new Set(["1"]));
+  });
+
+  it("answers 404 for an unknown order or product, and 502 when nothing could be downloaded", async () => {
+    await appWithImages(async () => null);
+    expect((await app.request("/api/orders/nope/images.zip")).status).toBe(404);
+    expect((await app.request("/api/orders/1000000000000000003/images.zip?product=nope")).status).toBe(404);
+    expect((await app.request("/api/orders/1000000000000000003/images.zip")).status).toBe(502);
+  });
+});
+
 describe("serving the web app", () => {
   it("serves index.html for the home page and for unknown pages, but keeps /api for the API", async () => {
     const webDir = mkdtempSync(join(tmpdir(), "web-"));
@@ -174,8 +223,8 @@ describe("serving the web app", () => {
     const withWeb = createApp({
       repo: createRepository(await openDatabase(":memory:")),
       pairingToken: TOKEN,
-      fetchImage: async () => null,
       createTranslator: () => ({ translateToVietnamese: async (texts) => texts }),
+      fetchImage: async () => null,
       webDir,
     });
     expect(await (await withWeb.request("/")).text()).toContain("web app");

@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { cors } from "hono/cors";
 import { APP_VERSION } from "./config";
 import type { Repository } from "./db/repository";
-import type { ImageFetcher } from "./excel/workbook-builder";
+import type { ImageFetcher } from "./images/product-images";
 import type { Translator } from "./ai/translator";
 import { ingestRoutes } from "./routes/ingest";
 import { orderRoutes } from "./routes/orders";
@@ -15,6 +15,7 @@ export interface AppDeps {
   pairingToken: string;
   // Builds a translator from the stored AI key; tests pass a fake one.
   createTranslator: (apiKey: string) => Translator;
+  // Downloads one product photo; tests pass a fake one.
   fetchImage: ImageFetcher;
   // Folder with the built web app (apps/web/dist). Left out in tests and when the web app is not built.
   webDir?: string;
