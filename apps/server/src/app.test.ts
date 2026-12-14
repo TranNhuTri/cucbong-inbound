@@ -237,6 +237,48 @@ describe("GET /api/orders/:id/image-plan", () => {
   });
 });
 
+describe("GET /api/image-plan?entryId=", () => {
+  const extensionGet = (path: string) => h.app.request(path, { headers: h.extension(staff) });
+  const entryOfLine = async (index: number) => {
+    const detail = orderDetailResponseSchema.parse(await (await get("/api/orders/1000000000000000003")).json());
+    // index counts distinct products: the first line of that product is its snapshot entry
+    const productId = [...new Set(detail.order.lines.map((line) => line.productId))][index]!;
+    return detail.order.lines.find((line) => line.productId === productId)!;
+  };
+
+  it("finds the product from a snapshot entry id and gives only its folder, numbered by its place in the order", async () => {
+    await post("order", loadOrderBody());
+    const line = await entryOfLine(1);
+    const response = await extensionGet(`/api/image-plan?entryId=${line.lineId}&scope=product`);
+    expect(response.status).toBe(200);
+    const plan = imagePlanResponseSchema.parse(await response.json());
+    expect(plan.orderId).toBe("1000000000000000003");
+    expect(plan.folders).toHaveLength(1);
+    expect(plan.folders[0]?.productId).toBe(line.productId);
+    expect(plan.folders[0]?.folder.startsWith("02 - ")).toBe(true);
+  });
+
+  it("gives every folder of the order when the scope is the order", async () => {
+    await post("order", loadOrderBody());
+    const line = await entryOfLine(0);
+    const plan = imagePlanResponseSchema.parse(await (await extensionGet(`/api/image-plan?entryId=${line.lineId}&scope=order`)).json());
+    expect(plan.folders).toHaveLength(9);
+  });
+
+  it("answers 404 for an unknown entry, 400 for a bad scope or a missing entry id", async () => {
+    await post("order", loadOrderBody());
+    const line = await entryOfLine(0);
+    expect((await extensionGet("/api/image-plan?entryId=nope&scope=order")).status).toBe(404);
+    expect((await extensionGet(`/api/image-plan?entryId=${line.lineId}&scope=other`)).status).toBe(400);
+    expect((await extensionGet("/api/image-plan?scope=order")).status).toBe(400);
+  });
+
+  it("needs a session or an extension token", async () => {
+    expect((await h.app.request("/api/image-plan?entryId=x&scope=order")).status).toBe(401);
+    expect((await get("/api/image-plan?entryId=x&scope=order")).status).toBe(404);
+  });
+});
+
 describe("serving the web app", () => {
   it("serves index.html for the home page and for unknown pages, but keeps /api for the API", async () => {
     const webDir = mkdtempSync(join(tmpdir(), "web-"));

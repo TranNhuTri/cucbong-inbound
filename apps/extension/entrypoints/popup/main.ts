@@ -1,9 +1,12 @@
 import { isOrderUrl } from "../../lib/capture/capture-filter";
-import type { BackgroundRequest, EntriesResponse, PopupRequest } from "../../lib/messages";
+import { IDLE_JOB, loadImageJob, onImageJobChange, type ImageJob } from "../../lib/images/image-job";
+import type { BackgroundRequest, EntriesResponse, PopupRequest, RequestResult } from "../../lib/messages";
 import { isBusy, progress, type QueueState } from "../../lib/snapshot/snapshot-queue";
 import { loadState, onSnapshotChange } from "../../lib/snapshot/snapshot-storage";
 import { checkConnection, sendToServer } from "../../lib/server/server-client";
-import { loadServerSettings, saveServerSettings } from "../../lib/server/server-settings";
+import { UNAUTHORIZED_TEXT } from "../../lib/server/api-request";
+import { BUILD_SERVER_URL, loadServerSettings, saveServerSettings } from "../../lib/server/server-settings";
+import { loadServerState, onServerStateChange } from "../../lib/server/server-state";
 import { countUnsent, onUnsentChange, retryUnsent } from "../../lib/server/unsent-queue";
 
 const statusEl = document.getElementById("status")!;
@@ -83,7 +86,7 @@ async function startSnapshots() {
     snapStatusEl.textContent = "Chưa có dữ liệu đơn hàng. Mở trang chi tiết đơn, tải lại trang rồi bấm Làm mới.";
     return;
   }
-  snapStatusEl.textContent = "Đang gửi đơn lên máy chủ...";
+  snapStatusEl.textContent = "Đang gửi đơn lên máy chủ... (nếu máy chủ đang ngủ, có thể mất tới 1 phút)";
   const result = await sendToServer("order", order, current.pageUrl);
   if (!result.ok) {
     snapStatusEl.textContent = result.error; // the captured entries stay here, nothing is lost
@@ -98,7 +101,10 @@ async function startSnapshots() {
   if (warnings.missingFields.length) notes.push(`Không đọc được: ${warnings.missingFields.join(", ")}.`);
   if (snapshotTargets.length === 0) notes.push("Mọi sản phẩm đã có snapshot.");
   snapStatusEl.textContent = notes.join(" ");
-  if (snapshotTargets.length > 0) await sendBackground({ type: "snapshot-start", targets: snapshotTargets });
+  if (snapshotTargets.length === 0) return;
+  // Refused when someone else is running snapshots (one lock for the shop) or the pairing is no longer valid.
+  const started = (await sendBackground({ type: "snapshot-start", targets: snapshotTargets })) as RequestResult | undefined;
+  if (started && !started.ok) snapStatusEl.textContent = `${notes.join(" ")} ${started.message}`;
 }
 
 snapButtons.start.addEventListener("click", startSnapshots);
@@ -124,13 +130,43 @@ async function renderServer() {
   const settings = await loadServerSettings();
   serverUrlEl.value = settings.serverUrl;
   serverTokenEl.value = settings.token;
+  if (!settings.token) {
+    serverStatusEl.textContent = "Chưa ghép nối. Mở trang web, vào Cài đặt và bấm Ghép nối tiện ích (hoặc dán mã vào ô bên dưới).";
+    serverStatusEl.classList.add("bad");
+    serverFormEl.hidden = false;
+    serverEditEl.hidden = true;
+    return;
+  }
+  serverStatusEl.textContent = "Đang kết nối máy chủ...";
   const { connected, message } = await checkConnection();
-  serverStatusEl.textContent = connected && !settings.token ? "Đã kết nối, nhưng chưa có mã ghép nối." : message;
-  const ready = connected && !!settings.token;
+  serverStatusEl.textContent = message;
+  const ready = connected;
   serverStatusEl.classList.toggle("bad", !ready);
   serverFormEl.hidden = ready && !editingServer;
   serverEditEl.hidden = !ready || editingServer;
 }
+
+// A request that is being retried means the server is waking up: say so instead of looking frozen.
+async function renderServerState() {
+  const state = await loadServerState();
+  if (state === "waking") serverStatusEl.textContent = "Máy chủ đang khởi động, vui lòng đợi (tới 1 phút)...";
+  else if (state === "unauthorized") {
+    serverStatusEl.textContent = UNAUTHORIZED_TEXT;
+    serverStatusEl.classList.add("bad");
+  }
+}
+onServerStateChange(renderServerState);
+
+// ---- image download (started from the snapshot page; shown here too) ----
+const imageStatusEl = document.getElementById("image-status")!;
+function renderImageJob(job: ImageJob) {
+  imageStatusEl.hidden = job.run === "idle";
+  imageStatusEl.textContent = job.message;
+  imageStatusEl.classList.toggle("alert", job.run === "error");
+}
+onImageJobChange(renderImageJob);
+void loadImageJob().then(renderImageJob);
+renderImageJob(IDLE_JOB);
 
 async function renderUnsent() {
   const count = await countUnsent();
@@ -139,7 +175,7 @@ async function renderUnsent() {
 }
 
 document.getElementById("server-save")!.addEventListener("click", async () => {
-  await saveServerSettings({ serverUrl: serverUrlEl.value.trim().replace(/\/$/, ""), token: serverTokenEl.value.trim() });
+  await saveServerSettings({ serverUrl: serverUrlEl.value.trim().replace(/\/$/, "") || BUILD_SERVER_URL, token: serverTokenEl.value.trim() });
   editingServer = false;
   await renderServer();
 });

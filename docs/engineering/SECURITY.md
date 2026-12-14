@@ -24,6 +24,7 @@ Applies to humans and Claude. Enforced where possible by `.claude/hooks/guard.mj
 ## Data minimization
 - Contact fields (name, phone, address, receiver) are removed from the raw order JSON **before it is stored** (`redactOrderPayload` in `parsers/1688/`, built in M4/T2). Nothing needs them.
 - Images are downloaded by the extension in the user's browser; the server never contacts 1688 or its CDN.
+- **The extension may reach only three hosts** (its manifest, M4/T5): `*.1688.com` (the order and snapshot pages), the app address fixed at build time (`VITE_SERVER_URL`; a production build must be https and refuses to build without it) and `*.alicdn.com` (product images). Pairing is accepted only from a page on the app's own origin (`event.source === window`, `event.origin === location.origin`, and the address in the message must equal that origin), so a token cannot be pointed at another server. Image downloads are sequential with a random pause and stop at the first 403/429 or non-image answer.
 
 ## Server (hosted, M4)
 - HTTPS only. Sessions use an HttpOnly, Secure, SameSite=Lax cookie; idle and absolute expiry.

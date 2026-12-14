@@ -53,3 +53,4 @@ export {
 export { snapshotLockSchema, type SnapshotLock } from "./api/snapshot-lock";
 export { apiErrorCodeSchema, apiErrorSchema, type ApiError, type ApiErrorCode } from "./api/errors";
 export { imagePlanResponseSchema, type ImagePlanResponse } from "./api/image-plan";
+export { PAIR_ACK_TYPE, PAIR_MESSAGE_TYPE, pairAckSchema, pairMessageSchema, type PairMessage } from "./api/pairing";

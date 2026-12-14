@@ -1,10 +1,12 @@
-import type { BackgroundRequest } from "../lib/messages";
+import { downloadImages } from "../lib/images/image-downloader";
+import type { BackgroundRequest, RequestResult } from "../lib/messages";
+import { acquireSnapshotLock, releaseSnapshotLock, renewSnapshotLock } from "../lib/server/snapshot-lock-client";
 import { sendSnapshot } from "../lib/server/unsent-queue";
 import { SnapshotRunner, WATCHDOG_ALARM } from "../lib/snapshot/snapshot-runner";
 
 // Wiring only: the snapshot loop lives in lib/snapshot-runner.ts (PROJECT-STRUCTURE.md §8).
 export default defineBackground(() => {
-  const runner = new SnapshotRunner();
+  const runner = new SnapshotRunner({ renew: renewSnapshotLock, release: releaseSnapshotLock });
 
   // One handler per request type: a new BackgroundRequest variant fails to compile until handled here.
   const handlers: {
@@ -13,7 +15,13 @@ export default defineBackground(() => {
       tabId: number | undefined,
     ) => Promise<unknown>;
   } = {
-    "snapshot-start": async (req) => runner.start(req.targets),
+    "snapshot-start": async (req): Promise<RequestResult> => {
+      // One person at a time for the whole shop: 1688 shows a captcha when two sessions scrape together.
+      const lock = await acquireSnapshotLock();
+      if (!lock.ok) return lock;
+      await runner.start(req.targets);
+      return { ok: true };
+    },
     "snapshot-resume": async () => runner.resume(),
     "snapshot-skip": async () => runner.skip(),
     "snapshot-stop": async () => runner.stop(),
@@ -24,6 +32,7 @@ export default defineBackground(() => {
     },
     "captcha-detected": async (_req, tabId) => runner.onCaptcha(tabId),
     "job-tab-check": (_req, tabId) => runner.isJobTab(tabId),
+    "images-download": async (req) => downloadImages(req.entryId, req.scope),
   };
 
   browser.runtime.onMessage.addListener((req: BackgroundRequest, sender, sendResponse) => {

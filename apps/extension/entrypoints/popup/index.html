@@ -8,6 +8,7 @@
       body { font: 13px "Be Vietnam Pro", system-ui, sans-serif; width: 480px; margin: 0; padding: 0 12px 12px; background: var(--page); color: var(--ink); }
       header { display: flex; align-items: center; gap: 10px; margin: 0 -12px 8px; padding: 10px 12px; background: #fbf8d9; border-bottom: 1px solid var(--line); }
       header img { width: 28px; height: 28px; border-radius: 50%; }
+      [hidden] { display: none !important; } /* .bar { display: flex } would otherwise override the hidden attribute */
       h1 { font-size: 15px; margin: 0; }
       h2 { font-size: 13px; margin: 14px 0 6px; font-weight: 600; }
       .bar { display: flex; gap: 8px; margin-bottom: 8px; }
@@ -22,7 +23,8 @@
       #status { color: var(--ink-soft); margin-bottom: 8px; }
       #snapshot-status, #server-status { margin-bottom: 8px; }
       #server-status.bad { color: var(--danger); }
-      #snapshot-status.alert { color: var(--danger); font-weight: 600; }
+      #image-status { margin-bottom: 8px; color: var(--ink-soft); }
+      #image-status.alert, #snapshot-status.alert { color: var(--danger); font-weight: 600; }
     </style>
   </head>
   <body>
@@ -33,7 +35,7 @@
       <button id="server-edit" class="link" hidden>Sửa kết nối</button>
     </div>
     <div id="server-form" class="bar" hidden>
-      <input id="server-url" placeholder="http://localhost:5688" size="22" />
+      <input id="server-url" placeholder="Địa chỉ máy chủ" size="22" />
       <input id="server-token" placeholder="Mã ghép nối (xem ở trang Cài đặt)" size="30" type="password" />
       <button id="server-save">Lưu</button>
     </div>
@@ -44,6 +46,7 @@
     <h2>Đơn hàng</h2>
     <div id="status"></div>
     <div id="snapshot-status"></div>
+    <div id="image-status" hidden></div>
     <div class="bar">
       <button id="snap-start">Nhập đơn</button>
       <button id="snap-resume" hidden>Tiếp tục</button>
