@@ -20,6 +20,10 @@ Optional server settings: copy `apps/server/.env.example` to `apps/server/.env` 
 | --- | --- | --- |
 | `PORT` | `5688` | Server port |
 | `DATABASE_URL` | `data/pglite` | A `postgres://` URL (Neon), or a folder for the local PGlite database |
+| `APP_ORIGIN` | `http://localhost:5688` | Where people open the web app; the only origin allowed to change data. With `pnpm dev` use `http://localhost:5173` |
+| `TRUST_PROXY` | `false` | `true` behind Render's proxy |
+
+**First account:** nobody can sign in until a manager exists. Run `pnpm --filter @cucbong/server create-manager --email you@example.com --name "Your name"` and open the link it prints (valid 48 hours) to choose a password. The sign-in page and the extension pairing arrive in T4 and T5; until then use the API directly.
 
 Never commit `.env` files or raw captures (see [docs/engineering/SECURITY.md](docs/engineering/SECURITY.md)).
 

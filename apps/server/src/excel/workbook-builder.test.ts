@@ -9,6 +9,7 @@ const { order } = parseOrder(loadOrderBody());
 const detail = orderDetailResponseSchema.parse({
   order,
   products: [],
+  meta: { version: 1, importedBy: null, updatedBy: null, updatedAt: "2026-12-14T08:00:00Z" },
   inputs: { exchangeRate: null, warehouseFeeVnd: 50000, weightGrams: 1200, notes: "box" },
   translations: { [order.lines[0]!.lineId]: { nameVi: "Tên Việt", variantVi: "Loại Việt" } },
 });

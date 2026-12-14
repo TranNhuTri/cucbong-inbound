@@ -67,7 +67,7 @@ function InputsForm({ detail, flushRef }: { detail: OrderDetailResponse; flushRe
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [saved, setSaved] = useState(false);
   const save = useMutation({
-    mutationFn: (inputs: Parameters<typeof api.updateOrder>[1]) => api.updateOrder(detail.order.orderId, inputs),
+    mutationFn: (inputs: Parameters<typeof api.updateOrder>[1]) => api.updateOrder(detail.order.orderId, inputs, detail.meta.version),
     onSuccess: (updated) => {
       queryClient.setQueryData(["order", detail.order.orderId], updated);
       setSaved(true);

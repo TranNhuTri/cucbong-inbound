@@ -13,6 +13,7 @@ export async function getOrderDetail(repo: Repository, orderId: string): Promise
     order: stored.order,
     products: stored.products,
     inputs: stored.inputs,
+    meta: stored.meta,
     translations: stored.translations,
     warnings: { missingFields: stored.unreadableFields, totalMismatch: checkOrderTotals(stored.order) },
     trackingNumbers: parseTrackingNumbers(rawData),

@@ -23,6 +23,7 @@ export interface OrderSummary {
   paidAt: string;
   lineCount: number;
   totalPaidFen: number;
+  meta: OrderMeta;
 }
 
 // Who acts and when; both optional so the same call works for tests and for imports without a signed-in user.
@@ -74,14 +75,15 @@ function toProductRow(product: Product): typeof products.$inferInsert {
 
 // Routes and services use this and never touch Drizzle directly.
 export function createRepository(db: Database) {
-  async function userRef(id: string | null): Promise<OrderMeta["importedBy"]> {
-    if (!id) return null;
-    const row = await db.query.users.findFirst({ where: eq(users.id, id) });
-    return row ? { userId: row.id, displayName: row.displayName } : null;
-  }
+  type Meta = Pick<typeof orders.$inferSelect, "version" | "importedBy" | "updatedBy" | "updatedAt">;
 
-  async function readMeta(row: typeof orders.$inferSelect): Promise<OrderMeta> {
-    return { version: row.version, importedBy: await userRef(row.importedBy), updatedBy: await userRef(row.updatedBy), updatedAt: row.updatedAt };
+  // One lookup for all the people named in a set of orders.
+  async function readMetas(rows: Meta[]): Promise<OrderMeta[]> {
+    const ids = [...new Set(rows.flatMap((row) => [row.importedBy, row.updatedBy]).filter((id): id is string => id !== null))];
+    const found = ids.length ? await db.select({ id: users.id, displayName: users.displayName }).from(users).where(inArray(users.id, ids)) : [];
+    const names = new Map(found.map((user) => [user.id, user.displayName]));
+    const ref = (id: string | null): OrderMeta["importedBy"] => (id && names.has(id) ? { userId: id, displayName: names.get(id)! } : null);
+    return rows.map((row) => ({ version: row.version, importedBy: ref(row.importedBy), updatedBy: ref(row.updatedBy), updatedAt: row.updatedAt }));
   }
 
   return {
@@ -169,12 +171,23 @@ export function createRepository(db: Database) {
           orderId: orders.orderId,
           paidAt: orders.paidAt,
           totalPaidFen: orders.totalPaidFen,
+          version: orders.version,
+          importedBy: orders.importedBy,
+          updatedBy: orders.updatedBy,
+          updatedAt: orders.updatedAt,
           // Written out in full: drizzle drops the table name from columns in a select, which made every order count all lines.
           lineCount: sql<number>`(select count(*) from order_lines where order_lines.order_id = orders.order_id)`,
         })
         .from(orders)
         .orderBy(desc(orders.paidAt));
-      return rows.map((row) => ({ ...row, lineCount: Number(row.lineCount) }));
+      const metas = await readMetas(rows);
+      return rows.map((row, index) => ({
+        orderId: row.orderId,
+        paidAt: row.paidAt,
+        totalPaidFen: row.totalPaidFen,
+        lineCount: Number(row.lineCount),
+        meta: metas[index]!,
+      }));
     },
 
     // Image of the first line of every order, by orderId.
@@ -227,7 +240,7 @@ export function createRepository(db: Database) {
           notes: row.notes,
         },
         translations: Object.fromEntries(lineRows.map((line) => [line.lineId, { nameVi: line.nameVi, variantVi: line.variantVi }])),
-        meta: await readMeta(row),
+        meta: (await readMetas([row]))[0]!,
       };
     },
 

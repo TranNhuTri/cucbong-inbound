@@ -46,7 +46,9 @@ describe("orders", () => {
     await repository.saveOrder(order, []);
     await repository.saveOrder(order, []);
     const list = await repository.listOrders();
-    expect(list).toEqual([{ orderId: order.orderId, paidAt: order.paidAt, lineCount: 32, totalPaidFen: 25370 }]);
+    expect(list).toEqual([
+      { orderId: order.orderId, paidAt: order.paidAt, lineCount: 32, totalPaidFen: 25370, meta: { version: 2, importedBy: null, updatedBy: null, updatedAt: expect.any(String) } },
+    ]);
   });
 
   it("counts the lines of each order separately", async () => {
@@ -174,6 +176,19 @@ describe("shared workspace: who, when and version", () => {
     expect(await repository.listOrders()).toHaveLength(1);
     const meta = (await repository.getOrder(order.orderId))?.meta;
     expect(meta).toMatchObject({ version: 2, importedBy: { displayName: "Linh" }, updatedBy: { displayName: "Mai" }, updatedAt: "2026-12-14T09:00:00Z" });
+  });
+
+  it("the order list carries the same who and when", async () => {
+    const linh = await person("linh@example.com", "Linh");
+    await repository.saveOrder(order, [], { actorId: linh, now: t0 });
+    await repository.updateOrderInputs(order.orderId, { notes: "x" }, { now: t1 });
+
+    expect((await repository.listOrders())[0]?.meta).toEqual({
+      version: 2,
+      importedBy: { userId: linh, displayName: "Linh" },
+      updatedBy: null,
+      updatedAt: "2026-12-14T09:00:00Z",
+    });
   });
 
   it("an import without a signed-in user leaves who as null", async () => {

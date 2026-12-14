@@ -19,7 +19,8 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "start": "tsx --env-file-if-exists=.env src/index.ts",
-    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts"
+    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
+    "create-manager": "tsx --env-file-if-exists=.env src/scripts/create-manager.ts"
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",
