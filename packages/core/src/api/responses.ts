@@ -3,9 +3,20 @@ import { moneySchema } from "../models/money";
 import { orderPriceItemSchema, orderSchema } from "../models/order";
 import { productSchema } from "../models/product";
 
+const userRefSchema = z.object({ userId: z.string().min(1), displayName: z.string().min(1) });
+
 export const healthResponseSchema = z.object({
   ok: z.literal(true),
   version: z.string().min(1),
+});
+
+// Who imported and last changed an order, and its version for conflict checks.
+// Optional until the server fills it (T3 makes it required).
+export const orderMetaSchema = z.object({
+  version: z.number().int().positive(),
+  importedBy: userRefSchema.nullable(),
+  updatedBy: userRefSchema.nullable(),
+  updatedAt: z.iso.datetime(),
 });
 
 export const orderListResponseSchema = z.object({
@@ -18,6 +29,7 @@ export const orderListResponseSchema = z.object({
       // Link to the order page on 1688.
       orderUrl: z.string().nullable().default(null),
       totalPaidFen: moneySchema,
+      meta: orderMetaSchema.optional(),
     }),
   ),
 });
@@ -50,8 +62,10 @@ export const orderDetailResponseSchema = z.object({
   // Snapshot page on 1688 for each order line, by lineId.
   snapshotUrls: z.record(z.string(), z.string()).default({}),
   priceSummary: z.array(orderPriceItemSchema).default([]),
+  meta: orderMetaSchema.optional(),
 });
 
+export type OrderMeta = z.infer<typeof orderMetaSchema>;
 export type OrderInputs = z.infer<typeof orderInputsSchema>;
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 export type OrderListResponse = z.infer<typeof orderListResponseSchema>;

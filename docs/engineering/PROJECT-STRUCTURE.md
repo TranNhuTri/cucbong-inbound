@@ -1,13 +1,15 @@
 # Cục Bông Inbound — Project Structure (v0.1)
 
-Updated Dec 11, 2026 · Companion: PRD.md
+Updated Dec 14, 2026 · Companion: PRD.md
+
+> **M4 in progress (plan: `docs/plan/M4-MULTI-USER-DEPLOY.md`).** Target: one hosted shop workspace on Render + Neon Postgres, invite-only accounts, per-user extension tokens, images downloaded by the extension. Lines marked *(until M4)* describe the code as it is today and change in T2-T6.
 
 Cục Bông Inbound is the internal purchasing tool of the Cục Bông shop. It pulls paid 1688 orders, produces an Excel file for goods checking and landed-cost calculation, translates order data into Vietnamese, and generates Shopee SEO listings with AI. It is a TypeScript monorepo (pnpm workspaces) with 3 apps and 1 shared package.
 
 ## 1. Principles
 
 1. **Thin extension.** The extension only collects and sends **raw data** (order API JSON response, snapshot API JSON response) to the server. It never parses. The only logic it has is a URL allowlist and a success check on captured responses (`lib/capture/capture-filter.ts`).
-2. **Server is the hub.** It stores raw payloads, parses them, calls AI, builds Excel, holds the AI API key, and serves the web SPA on the same localhost port.
+2. **Server is the hub.** It stores raw payloads, parses them, calls AI, builds Excel, holds the AI API key, and serves the web SPA from the same origin: *(until M4)* a localhost port; **(M4)** one Render web service for API and SPA, signed-in users only.
 3. **One contract.** All data types and API schemas live in `packages/core` (Zod). Apps only import from it.
 
 Why raw-first: when 1688 changes its order API or snapshot page, only the server parser changes, stored raw payloads can be re-parsed without reopening 1688, and parsers are tested against fixtures.
@@ -20,7 +22,7 @@ Why raw-first: when 1688 changes its order API or snapshot page, only the server
 | Monorepo | pnpm workspaces | |
 | Extension | WXT (Manifest V3) | Chrome + Chromium browsers (Edge, Cốc Cốc, Brave) |
 | Backend | Hono on Node (`@hono/node-server`) | Portable to Cloudflare Workers / Vercel later |
-| Storage | SQLite via Drizzle ORM + `@libsql/client` | Local file now; Turso or D1 later |
+| Storage | **M4:** Neon Postgres via Drizzle `pg-core` (driver chosen in T2). *(until M4)* SQLite via Drizzle + `@libsql/client` | Neon has no local file, Render has no persistent disk. No DB backup in M4 (D13) |
 | Contract / validation | Zod | Shared by extension, server, web, AI output |
 | Web UI | React + Vite SPA, TanStack Query, shadcn/ui + Tailwind | |
 | AI layer | Vercel AI SDK (`ai`) + provider packages | Provider-agnostic; structured output via Zod; token usage logged |
@@ -37,7 +39,7 @@ cucbong-inbound/
 │  └─ core/                 # Shared Zod schemas + contracts
 │     └─ src/
 │        ├─ models/         # money, order (Order, OrderLine), product; SeoContent comes in M2
-│        ├─ api/            # ingest, ingest-response, responses (health, order list/detail), settings
+│        ├─ api/            # ingest, ingest-response, responses (health, order list/detail, meta), settings, auth, users, extension-token, snapshot-lock, errors, image-plan
 │        ├─ cost/           # calculateLandedCost (pure; the Excel formulas mirror it)
 │        └─ index.ts        # public exports of core
 ├─ apps/
@@ -95,13 +97,13 @@ Each part depends only on `core`. Extension and web never import each other.
 | --- | --- | --- | --- | --- |
 | `packages/core` | Data types, Zod schemas, API contracts | No I/O logic | zod | All |
 | `apps/extension` | Capture order API response, open snapshot tabs sequentially and capture their responses, detect captcha, offline send queue, status badge | No parsing, no AI key, never calls 1688 internal APIs itself | wxt | US-1.1, US-4.1, US-6.3 |
-| `apps/server` | Receive and store raw, parse, dedupe orders, translate, write SEO, build Excel, serve SPA | No access to 1688 (except downloading product images from the CDN for Excel) | hono, drizzle-orm, @libsql/client, ai, exceljs | US-1.2–1.4, E2, E3, US-4.2–4.6, E5, US-6.1–6.2 |
+| `apps/server` | Receive and store raw, parse, dedupe orders, translate, write SEO, build Excel, serve SPA | No access to 1688. *(until M4)* it downloads product images from the CDN; **M4:** the extension downloads them in the user's browser and the server only plans folders | hono, drizzle-orm, @libsql/client, ai, exceljs | US-1.2–1.4, E2, E3, US-4.2–4.6, E5, US-6.1–6.2 |
 | `apps/web` | Order list, preview, SEO review/edit/approve, settings, export button | Never calls AI or 1688 directly | react, vite, @tanstack/react-query, shadcn/ui | US-1.4, US-4.3, E5, E6 |
 
 ## 5. Data flow
 
 ```
-1688 page (logged in) ──passive read──▶ Extension ──raw JSON/HTML + token──▶ Server ──▶ SQLite
+1688 page (logged in) ──passive read──▶ Extension ──raw JSON + user token──▶ Server ──▶ Postgres (SQLite until M4)
                                                                               │  ▲
                                                                translate, SEO │  │ HTTP (same origin)
                                                                               ▼  │
@@ -118,10 +120,10 @@ Each part depends only on `core`. Extension and web never import each other.
 
 | Topic | Convention |
 | --- | --- |
-| Root scripts | `pnpm build` (web + extension) then `pnpm start` (one Node process serves API + SPA on `127.0.0.1`) · `pnpm dev` (runs each package's `dev`: server with reload, Vite for the web, WXT for the extension) · `pnpm test` · `pnpm typecheck`. The extension builds to `apps/extension/.output/chrome-mv3`, load unpacked |
+| Root scripts | `pnpm build` (web + extension) then `pnpm start` (one Node process serves API + SPA; *until M4* on `127.0.0.1`, **M4** on Render behind HTTPS) · `pnpm dev` (runs each package's `dev`: server with reload, Vite for the web, WXT for the extension) · `pnpm test` · `pnpm typecheck`. The extension builds to `apps/extension/.output/chrome-mv3`, load unpacked |
 | Local port | One port for API + SPA, e.g. `5688` (assumption, configurable via `.env`) |
-| Extension ↔ server | `host_permissions` for `http://localhost/*` and `http://127.0.0.1/*`; every ingest request carries a pairing token (created by the server on first start, shown in Settings, pasted once into the extension popup). All `/api` calls from other websites are refused (origin guard) |
-| Config | `.env` in `apps/server` (port, DB path; template `.env.example`, read by `src/config.ts`). AI API key and pairing token stored in the `settings` table, masked in UI, never committed |
+| Extension ↔ server | **M4:** server URL set at build time (`VITE_SERVER_URL`); each user pairs once from the web app and gets a personal extension token (stored hashed, revocable); `host_permissions` limited to 1688, the server origin and `*.alicdn.com`. Web uses a session cookie; writes need a matching `Origin`. *(until M4)* localhost `host_permissions` and one shared pairing token in `settings` |
+| Config | `.env` in `apps/server` (port, DB path; template `.env.example`, read by `src/config.ts`). AI API key stored in the `settings` table, masked in UI, never committed. **M4:** production secrets (Neon connection string, session secret) only in Render env vars; `.env` is for local dev |
 | Naming | Files `kebab-case.ts`; React components `PascalCase.tsx`; model fields in English with common words and units in the name (`orderId`, `unitPriceFen`, `delayMs`, `hasAiKey`); UI labels in Vietnamese |
 | Tests | Co-located `*.test.ts`; parser tests use fixtures in `apps/server/test/fixtures/1688` |
 | Gitignore | `data/`, `.env`, `.output/`, `node_modules/`, `test/fixtures/raw/` |

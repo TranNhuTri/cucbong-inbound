@@ -24,6 +24,8 @@ export const updateOrderInputsRequestSchema = z.object({
   warehouseFeeVnd: z.number().int().nonnegative().nullable().optional(),
   weightGrams: z.number().int().nonnegative().nullable().optional(),
   notes: z.string().nullable().optional(),
+  // The version the editor loaded; the server answers version_conflict if it changed. Required from T3.
+  expectedVersion: z.number().int().positive().optional(),
 });
 
 export type UpdateOrderInputsRequest = z.infer<typeof updateOrderInputsRequestSchema>;

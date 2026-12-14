@@ -32,12 +32,22 @@ process.stdin.on("end", () => {
     if (sensitivePath(ti.file_path)) block(`access to sensitive file ${ti.file_path}`);
   }
 
+  // A Postgres URL with a real password. Placeholders (USER:PASSWORD, <password>, ${VAR}, ***) are allowed.
+  const dbUrlWithPassword = (text) => {
+    const urls = String(text).match(/postgres(?:ql)?:\/\/[^\s:@/'"`]+:[^\s@/'"`]+@/gi) ?? [];
+    return urls.some((url) => {
+      const password = url.replace(/^postgres(?:ql)?:\/\/[^:]+:/i, "").slice(0, -1);
+      return !/^(PASSWORD|password|<.*>|\$\{.*\}|\$[A-Z_]+|%.*%|\*+|x+|\[.*\])$/.test(password);
+    });
+  };
+
   // Write/Edit: no hardcoded keys
   if (tool === "Write" || tool === "Edit") {
     const content = ti.content ?? ti.new_string ?? "";
     if (/\b(sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|ghp_[A-Za-z0-9]{30,})\b/.test(content)) {
       block("looks like a hardcoded API key");
     }
+    if (dbUrlWithPassword(content)) block("database connection string with a password (keep it in Render env vars)");
   }
 
   if (tool === "Bash" || tool === "PowerShell") {
@@ -49,6 +59,9 @@ process.stdin.on("end", () => {
     }
     if (/\b(cat|type|Get-Content|sqlite3)\b[^|;&]*(\.db|\.sqlite|\/data\/|test\/fixtures\/raw)/i.test(cmd)) {
       block("reading local data or raw fixtures");
+    }
+    if (dbUrlWithPassword(cmd) && />|Set-Content|Out-File|Add-Content|\btee\b/i.test(cmd)) {
+      block("writing a database connection string with a password to a file");
     }
     if (/git\s+add\b/.test(cmd) && /(\s-f\b|--force|\.env(\s|$)|\bdata\/|\.db\b|fixtures\/raw)/.test(cmd)) {
       block("staging ignored or sensitive files");
