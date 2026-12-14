@@ -19,13 +19,37 @@ Optional server settings: copy `apps/server/.env.example` to `apps/server/.env` 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `PORT` | `5688` | Server port |
-| `DATABASE_URL` | `data/pglite` | A `postgres://` URL (Neon), or a folder for the local PGlite database |
+| `DATABASE_URL` | `data/pglite` | A `postgres://` URL (local Docker or Neon), or a folder for the embedded PGlite database |
+| `MIGRATION_DATABASE_URL` | none | Migration role URL, used only by `pnpm db:migrate` |
 | `APP_ORIGIN` | `http://localhost:5688` | Where people open the web app; the only origin allowed to change data. With `pnpm dev` use `http://localhost:5173` |
 | `TRUST_PROXY` | `false` | `true` behind Render's proxy |
 
 **First account:** nobody can sign in until a manager exists. Run `pnpm --filter @cucbong/server create-manager --email you@example.com --name "Your name"` and open the link it prints (valid 48 hours) to choose a password. Then sign in on the web page. Managers add people under "Người dùng" (a one-time invite link each) and everyone pairs their own extension under "Cài đặt" (the extension side arrives in T5).
 
 Never commit `.env` files or raw captures (see [docs/engineering/SECURITY.md](docs/engineering/SECURITY.md)).
+
+### Local database (Docker, recommended)
+
+Without a `DATABASE_URL` the server keeps its data in an embedded PGlite folder that only one process can open, so you cannot inspect it while the server runs. A Postgres container removes that limit and matches production (Neon).
+
+1. Start Docker Desktop.
+2. Copy `.env.example` to `.env` in the repo root and fill the three passwords (generate each with the command inside the file).
+3. In `apps/server/.env` set `DATABASE_URL` (role `cucbong_app`) and `MIGRATION_DATABASE_URL` (role `cucbong_migrate`) as shown in `apps/server/.env.example`, using the same passwords.
+4. `pnpm db:up` starts Postgres on `localhost:5432` and applies the migrations. After a schema change (`db:generate`), apply it with `pnpm --filter @cucbong/server db:migrate`; running `pnpm db:up` again does the same.
+5. Then start the app (`pnpm dev`). On a new database, create the first manager (see "First account" above).
+
+Why two roles: the server runs as `cucbong_app` (row access only) and migrations run as `cucbong_migrate` (can change the schema), exactly like production, so a missing permission shows up locally instead of after deploy.
+
+To look at the data while the server runs, connect DBeaver or any client to host `localhost`, port `5432`, database `cucbong`, user `cucbong_migrate`, or run `pnpm db:psql`.
+
+| Command | What it does |
+| --- | --- |
+| `pnpm db:up` | Start the container and migrate |
+| `pnpm db:down` | Stop the container, keep the data |
+| `pnpm db:psql` | Open `psql` in the container |
+| `pnpm db:reset` | **Delete all local data**, recreate the database and migrate |
+
+The passwords are fixed when the data volume is first created. If you change them in `.env` later, run `pnpm db:reset`.
 
 ## Run
 
@@ -64,7 +88,7 @@ The snapshot loop opens product snapshot tabs one at a time with a delay and sto
 
 ## Typical flow
 
-1. Start the server (`pnpm start` or `pnpm dev`).
+1. Start the database (`pnpm db:up`, if you use the Docker database), then the server (`pnpm start` or `pnpm dev`).
 2. Capture orders with the extension on 1688.
 3. Open the web app, review the imported orders, and export the Excel.
 
@@ -80,7 +104,7 @@ The snapshot loop opens product snapshot tabs one at a time with a delay and sto
 ## Layout
 
 ```
-apps/server     Hono API, Postgres (PGlite locally, Neon hosted), 1688 parsers, translation, Excel
+apps/server     Hono API, Postgres (Docker locally, Neon hosted; PGlite for tests and as a no-config fallback), 1688 parsers, translation, Excel
 apps/web        React UI (Vietnamese labels)
 apps/extension  Chrome extension (WXT), captures raw 1688 JSON
 packages/core   Shared Zod schemas and types

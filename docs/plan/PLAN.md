@@ -27,7 +27,7 @@ Follows the roadmap in `PRD.md`. Each phase ends with a concrete, checkable resu
 
 **Done when:** a real order becomes an Excel file with sheets 1, 2, 4.
 
-## M4: Shared shop workspace and deploy (PROPOSED, awaiting review) — runs NEXT, before M2
+## M4: Shared shop workspace and deploy (IN PROGRESS: T1-T4 done, T5 planned) — runs NEXT, before M2
 **Order:** the user wants Excel export released to the shop's staff before any AI feature, so M4 comes before M2 (IDs are kept). AI is out of M4 (no AI key or AI settings work, no translation: product names stay Chinese); M2 decides how the AI part works. SEO generation (M2) is not part of the release.
 **Scope:** invite-only accounts (manager/staff), one shared order list for the shop, per-user extension token, snapshot lock, image download by the extension into per-product folders, SQLite to Neon Postgres, deploy on Render (server + web) + Neon (DB), both free tiers. Task detail: `M4-MULTI-USER-DEPLOY.md` (T1-T8).
 1. Security rules and core schemas; data layer to Postgres with shared-workspace rules (TDD).

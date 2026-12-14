@@ -6,7 +6,8 @@ Applies to humans and Claude. Enforced where possible by `.claude/hooks/guard.mj
 - The AI API key lives in the `settings` DB table only. Never in code, `.env`, logs, fixtures or commits (M4 does not change AI key handling).
 - Extension tokens, session ids and invite/reset links are random values stored only as SHA-256 hashes; passwords are stored only as scrypt hashes. The raw value is shown once (token, link) or never kept (password).
 - Hosted secrets (Neon connection string, session secret) live only in Render environment variables. Never write a connection string with a password into a file (blocked by `guard.mjs`); use placeholders like `postgresql://USER:PASSWORD@HOST/db`. Rotate them if exposed.
-- `.env` is for local development and holds non-secret config only. Commit `.env.example`, never `.env`.
+- `.env` is for local development. It holds non-secret config and, at most, the passwords of the local Docker database (a container reachable only from `localhost`, with throwaway data). Never put a production or Neon password in any `.env`, and never reuse a production password locally. Commit `.env.example` (placeholders only), never `.env`.
+- The local database has the same two roles as production: `cucbong_migrate` (DDL, used only by `db:migrate`) and `cucbong_app` (row access only, used by the server). Keep the server on `cucbong_app` so missing permissions show up before deploy.
 - Mask secrets in the UI and in logs.
 
 ## Personal data

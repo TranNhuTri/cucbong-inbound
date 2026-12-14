@@ -8,6 +8,10 @@
     "test": "vitest run",
     "typecheck": "pnpm -r --if-present typecheck",
     "start": "pnpm --filter @cucbong/server start",
+    "db:up": "docker compose up -d --wait && pnpm --filter @cucbong/server db:migrate",
+    "db:down": "docker compose down",
+    "db:psql": "docker compose exec db psql -U cucbong_migrate -d cucbong",
+    "db:reset": "docker compose down -v && pnpm db:up",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix"
   },
