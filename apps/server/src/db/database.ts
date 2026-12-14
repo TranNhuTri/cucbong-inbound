@@ -7,6 +7,7 @@ import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
 import { migrate as migratePglite } from "drizzle-orm/pglite/migrator";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { lockFolder } from "./folder-lock";
 import * as schema from "./schema";
 
 // Same type for Neon (pg) and PGlite, so the repositories do not care which one runs.
@@ -26,6 +27,7 @@ export async function openDatabase(target: string): Promise<Database> {
   }
   if (target === ":memory:") return openMemoryDatabase();
   mkdirSync(target, { recursive: true });
+  process.once("exit", lockFolder(target));
   const db = drizzlePglite(new PGlite(target), { schema });
   await migratePglite(db, { migrationsFolder });
   return db;

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Eye, Trash2 } from "lucide-react";
 import { api } from "../api/client";
+import { useAuth } from "../auth/AuthGate";
 import { Button } from "../components/ui/button";
 import { Card, CardHeader, CardTitle } from "../components/ui/card";
 import { Table, Td, Th, Tr } from "../components/ui/table";
@@ -9,6 +10,7 @@ import { strings } from "../strings";
 
 export function OrdersPage({ onOpen }: { onOpen: (orderId: string) => void }) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const orders = useQuery({ queryKey: ["orders"], queryFn: api.listOrders });
   const remove = useMutation({
     mutationFn: api.deleteOrder,
@@ -37,6 +39,8 @@ export function OrdersPage({ onOpen }: { onOpen: (orderId: string) => void }) {
                 <Th>{columns.paidAt}</Th>
                 <Th className="text-right">{columns.lineCount}</Th>
                 <Th className="text-right">{columns.total}</Th>
+                <Th>{columns.importedBy}</Th>
+                <Th>{columns.updated}</Th>
                 <Th />
               </tr>
             </thead>
@@ -60,6 +64,11 @@ export function OrdersPage({ onOpen }: { onOpen: (orderId: string) => void }) {
                   <Td>{formatDate(order.paidAt)}</Td>
                   <Td className="text-right">{order.lineCount}</Td>
                   <Td className="text-right font-medium">{formatYuan(order.totalPaidFen)}</Td>
+                  <Td>{order.meta.importedBy?.displayName ?? "-"}</Td>
+                  <Td>
+                    {order.meta.updatedBy ? `${order.meta.updatedBy.displayName}, ` : ""}
+                    {formatDate(order.meta.updatedAt)}
+                  </Td>
                   <Td>
                     <div className="flex justify-end gap-1 opacity-60 transition-opacity group-hover:opacity-100">
                       <Button variant="ghost" size="sm" onClick={() => onOpen(order.orderId)}>
@@ -72,15 +81,17 @@ export function OrdersPage({ onOpen }: { onOpen: (orderId: string) => void }) {
                           {strings.orders.downloadImages}
                         </a>
                       </Button>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        disabled={remove.isPending}
-                        onClick={() => window.confirm(strings.orders.confirmDelete(order.orderId)) && remove.mutate(order.orderId)}
-                      >
-                        <Trash2 />
-                        {strings.orders.delete}
-                      </Button>
+                      {user.role === "manager" && (
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          disabled={remove.isPending}
+                          onClick={() => window.confirm(strings.orders.confirmDelete(order.orderId)) && remove.mutate(order.orderId)}
+                        >
+                          <Trash2 />
+                          {strings.orders.delete}
+                        </Button>
+                      )}
                     </div>
                   </Td>
                 </Tr>

@@ -1,25 +1,34 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { AuthGate, useAuth } from "./auth/AuthGate";
+import { InvitePage } from "./auth/InvitePage";
 import { AppShell } from "./components/AppShell";
 import { OrderDetailPage } from "./pages/OrderDetailPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { UsersPage } from "./pages/UsersPage";
 
-type Page = { name: "orders" } | { name: "order"; orderId: string } | { name: "settings" };
+type Page = { name: "orders" } | { name: "order"; orderId: string } | { name: "users" } | { name: "settings" };
 
-// The page lives in the URL (/, /orders/:id, /settings), so the browser's back and forward buttons work.
+// The page lives in the URL (/, /orders/:id, /users, /settings), so the browser's back and forward buttons work.
 function parsePath(pathname: string): Page {
   if (pathname === "/settings") return { name: "settings" };
+  if (pathname === "/users") return { name: "users" };
   const order = /^\/orders\/([^/]+)$/.exec(pathname);
   return order?.[1] ? { name: "order", orderId: decodeURIComponent(order[1]) } : { name: "orders" };
 }
 
 function toPath(page: Page): string {
   if (page.name === "settings") return "/settings";
+  if (page.name === "users") return "/users";
   return page.name === "order" ? `/orders/${encodeURIComponent(page.orderId)}` : "/";
 }
 
 export function App() {
+  const queryClient = useQueryClient();
   const [page, setPage] = useState<Page>(() => parsePath(window.location.pathname));
+  // The invite page works without signing in; every other page is behind the sign-in gate.
+  const [inviting, setInviting] = useState(() => window.location.pathname === "/invite");
 
   useEffect(() => {
     const onPopState = () => setPage(parsePath(window.location.pathname));
@@ -32,11 +41,37 @@ export function App() {
     setPage(next);
   }
 
+  if (inviting) {
+    return (
+      <InvitePage
+        onDone={(user) => {
+          queryClient.clear();
+          queryClient.setQueryData(["me"], user);
+          window.history.replaceState(null, "", "/");
+          setPage({ name: "orders" });
+          setInviting(false);
+        }}
+      />
+    );
+  }
+
   return (
-    <AppShell active={page.name === "settings" ? "settings" : "orders"} onNavigate={(name) => navigate({ name })}>
-      {page.name === "orders" && <OrdersPage onOpen={(orderId) => navigate({ name: "order", orderId })} />}
-      {page.name === "order" && <OrderDetailPage orderId={page.orderId} onBack={() => navigate({ name: "orders" })} />}
-      {page.name === "settings" && <SettingsPage />}
+    <AuthGate>
+      <Pages page={page} navigate={navigate} />
+    </AuthGate>
+  );
+}
+
+function Pages({ page, navigate }: { page: Page; navigate: (page: Page) => void }) {
+  const { user } = useAuth();
+  // Staff who type /users in the address bar land on the order list.
+  const shown: Page = page.name === "users" && user.role !== "manager" ? { name: "orders" } : page;
+  return (
+    <AppShell active={shown.name === "order" ? "orders" : shown.name} onNavigate={(name) => navigate({ name })}>
+      {shown.name === "orders" && <OrdersPage onOpen={(orderId) => navigate({ name: "order", orderId })} />}
+      {shown.name === "order" && <OrderDetailPage orderId={shown.orderId} onBack={() => navigate({ name: "orders" })} />}
+      {shown.name === "users" && <UsersPage />}
+      {shown.name === "settings" && <SettingsPage />}
     </AppShell>
   );
 }
