@@ -22,7 +22,7 @@ Why raw-first: when 1688 changes its order API or snapshot page, only the server
 | Monorepo | pnpm workspaces | |
 | Extension | WXT (Manifest V3) | Chrome + Chromium browsers (Edge, Cốc Cốc, Brave) |
 | Backend | Hono on Node (`@hono/node-server`) | Portable to Cloudflare Workers / Vercel later |
-| Storage | Neon Postgres via Drizzle `pg-core` and the `pg` driver; PGlite (Postgres in Node) for tests and local development | Neon has no local file, Render has no persistent disk. No DB backup in M4 (D13). Production never migrates at start: `pnpm --filter @cucbong/server db:migrate` runs with the migration role |
+| Storage | Neon Postgres via Drizzle `pg-core` and the `pg` driver; PGlite (Postgres in Node) for tests; local development uses Postgres 16 in Docker (`docker-compose.yml`, `pnpm db:up`, roles `cucbong_migrate` and `cucbong_app` like production), or PGlite when `DATABASE_URL` is empty | Neon has no local file, Render has no persistent disk. No DB backup in M4 (D13). Production never migrates at start: `pnpm --filter @cucbong/server db:migrate` runs with the migration role |
 | Contract / validation | Zod | Shared by extension, server, web, AI output |
 | Web UI | React + Vite SPA, TanStack Query, shadcn/ui + Tailwind | |
 | AI layer | Vercel AI SDK (`ai`) + provider packages | Provider-agnostic; structured output via Zod; token usage logged |
@@ -82,11 +82,14 @@ cucbong-inbound/
 │        ├─ api/            # client.ts: server client, answers checked with core schemas
 │        ├─ strings.ts      # all Vietnamese UI text
 │        └─ main.tsx, App.tsx, format.ts, styles.css
-├─ data/                    # pglite/ (local development database), gitignored, created at runtime
+├─ data/                    # pglite/ (fallback local database when DATABASE_URL is empty), gitignored, created at runtime
+├─ docker/postgres/init/    # 01-roles.sh: creates the cucbong_migrate and cucbong_app roles on first start
+├─ docker-compose.yml       # local Postgres 16 (localhost:5432, named volume); passwords from the root .env
+├─ .env.example             # template for the root .env (passwords of the local database container only)
 ├─ docs/                    # product/, engineering/, plan/ (see docs/README.md)
 ├─ scripts/                 # mask-fixture.mjs (turns a raw capture into a masked fixture)
 ├─ .claude/                 # settings.json + hooks: guard.mjs (secrets, personal data), branch-guard.mjs (branches)
-├─ package.json             # root scripts: dev, build, start, test, typecheck
+├─ package.json             # root scripts: dev, build, start, test, typecheck, db:up, db:down, db:psql, db:reset
 ├─ tsconfig.base.json       # shared strict TypeScript config
 ├─ vitest.config.ts         # one Vitest runner for the whole repo
 └─ pnpm-workspace.yaml
@@ -128,7 +131,7 @@ Each part depends only on `core`. Extension and web never import each other.
 | Root scripts | `pnpm build` (web + extension) then `pnpm start` (one Node process serves API + SPA; *until M4* on `127.0.0.1`, **M4** on Render behind HTTPS) · `pnpm dev` (runs each package's `dev`: server with reload, Vite for the web, WXT for the extension) · `pnpm test` · `pnpm typecheck`. The extension builds to `apps/extension/.output/chrome-mv3`, load unpacked |
 | Local port | One port for API + SPA, e.g. `5688` (assumption, configurable via `.env`) |
 | Extension ↔ server | **M4:** server URL set at build time (`VITE_SERVER_URL`); each user pairs once from the web app and gets a personal extension token (stored hashed, revocable); `host_permissions` limited to 1688, the server origin and `*.alicdn.com`. Web uses a session cookie; writes need a matching `Origin`. The server side is done (T3: per-user tokens, `/api/me/extension-token`); the extension still uses the old pairing form until T5 |
-| Config | `.env` in `apps/server` (port, `DATABASE_URL`; template `.env.example`, read by `src/config.ts`; no `DATABASE_URL` means a local PGlite folder `data/pglite`). AI API key stored in the `settings` table, masked in UI, never committed. **M4:** production secrets (Neon connection string, session secret) only in Render env vars; `.env` is for local dev |
+| Config | `.env` in `apps/server` (port, `DATABASE_URL`; template `.env.example`, read by `src/config.ts`; no `DATABASE_URL` means a local PGlite folder `data/pglite`; `MIGRATION_DATABASE_URL` is read only by `db:migrate`). The root `.env` (template: root `.env.example`) holds only the passwords of the local Docker database and is read by `docker-compose.yml`. AI API key stored in the `settings` table, masked in UI, never committed. **M4:** production secrets (Neon connection string, session secret) only in Render env vars; `.env` is for local dev |
 | Naming | Files `kebab-case.ts`; React components `PascalCase.tsx`; model fields in English with common words and units in the name (`orderId`, `unitPriceFen`, `delayMs`, `hasAiKey`); UI labels in Vietnamese |
 | Tests | Co-located `*.test.ts`; parser tests use fixtures in `apps/server/test/fixtures/1688` |
 | Gitignore | `data/`, `.env`, `.output/`, `node_modules/`, `test/fixtures/raw/` |

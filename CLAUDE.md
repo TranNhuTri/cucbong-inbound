@@ -14,6 +14,7 @@ Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extensi
 - Raw captures live in gitignored `apps/server/test/fixtures/raw/` (masked copies are in `fixtures/1688/`) (contain name/phone/address). Never read or print values; only inspect field names/structure when analyzing, and only the user commits the mock copies.
 - Hook `.claude/hooks/guard.mjs` runs via `$CLAUDE_PROJECT_DIR`; if it seems inactive, reload hooks (`/hooks`).
 - Task details live in `docs/plan/P0-SPIKE.md`; each task opens with a short **Summary** (known / decided / open). Read that section only, not the whole file. Record decisions there as soon as they are made.
+- Local DB is Postgres in Docker: `pnpm db:up` (needs `.env` files, see README "Local database"); `pnpm db:reset` deletes all local data, only the user runs it. Tests still use in-memory PGlite.
 - Snapshot loop runs in the background service worker (queue in `chrome.storage`); content script only reports per-entry results.
 - Commit and push need user approval; commit messages end with the Co-Authored-By line.
 - **New branch = always from up-to-date `main`:** `git checkout main && git pull --ff-only origin main`, then `git checkout -b <type>/<name>`. Never branch from another feature branch. Enforced by `.claude/hooks/branch-guard.mjs`; details in `docs/engineering/GIT-WORKFLOW.md`. If the hook blocks you, follow its message; do not bypass it.
