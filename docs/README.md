@@ -13,6 +13,27 @@
 | `plan/` | `P0-FINDINGS.md` | What we learned about real 1688 data |
 | `plan/` | `M1-ORDER-TO-EXCEL.md` | Detailed M1 tasks T1–T12 and their state |
 | `plan/` | `M2-SEO-CONTENT.md` | Detailed M2 tasks T1–T8, decisions D1–D6 to confirm |
+| `plan/` | `M4-MULTI-USER-DEPLOY.md` | Shared workspace, extension pairing and deployment tasks |
 
 Rule of thumb: `product/` says what and why, `engineering/` says how and what is forbidden, `plan/` says in what order.
 Files refer to each other by file name; each name is unique.
+
+## Switching between Claude Code and Codex
+
+Open the same checkout in a fresh session. Codex starts from `AGENTS.md`.
+Both tools use `CLAUDE.md` and the active plan for handoff. Check pending
+manual tests before advancing. Chat history is private to each tool.
+
+For local Codex, open a trusted checkout and review the PreToolUse command
+in `/hooks` before trusting it. Review the scripts it calls as well.
+Repeat after a hook definition changes. Node and Git must be on PATH.
+
+`.codex/hooks.json` runs `.codex/hooks/guard.cjs` for shell and patch events.
+It checks common destructive commands and sensitive paths, then reuses the
+Claude security checks and the shell branch check. Branch creation may fetch
+origin/main. Run `node --test .codex/hooks/guard.test.cjs` to test locally.
+
+These checks match command text and patch headers. They cannot inspect all
+script behavior, web requests or other tools. Claude permissions do not carry
+over. User approval for commits, pushes and global installs remains a workflow
+rule in Codex. Follow all project rules even if the hook is inactive.

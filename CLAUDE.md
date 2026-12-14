@@ -10,10 +10,22 @@ Cục Bông Inbound: local tool that pulls paid 1688 orders via a Chrome extensi
 - The snapshot link is **built** from `orderEntries[].id` (`trade.1688.com/order/offer_snapshot.htm?order_entry_id=...`), not an API field. The page is client-rendered, so the server cannot fetch it; the extension opens real tabs sequentially and the hook captures `mtopordersnapshotservice.view`.
 - Product description is **not** fetched (decision); the AI writes it from specs/attributes. US-4.6 dropped.
 
+## Handoff between Claude Code and Codex
+
+Use the status above to locate the active milestone in `docs/plan/`. Read
+the relevant task and its decisions before resuming. Check the working tree
+for unfinished changes. Historical phase notes apply only to that phase.
+
+When work changes the project state, update the milestone task with decisions,
+tests run and results, open issues, pending manual checks and the next step.
+Refresh the status above when the milestone or next action changes. Keep
+manual acceptance pending until the user confirms it. Both tools use these
+records across sessions. Keep credentials, personal data and chat transcripts out.
+
 **Working rules for this phase:**
 - Raw captures live in gitignored `apps/server/test/fixtures/raw/` (masked copies are in `fixtures/1688/`) (contain name/phone/address). Never read or print values; only inspect field names/structure when analyzing, and only the user commits the mock copies.
 - Hook `.claude/hooks/guard.mjs` runs via `$CLAUDE_PROJECT_DIR`; if it seems inactive, reload hooks (`/hooks`).
-- Task details live in `docs/plan/P0-SPIKE.md`; each task opens with a short **Summary** (known / decided / open). Read that section only, not the whole file. Record decisions there as soon as they are made.
+- For the completed P0 spike, read only the relevant task's **Summary** in `docs/plan/P0-SPIKE.md`.
 - Local DB is Postgres in Docker: `pnpm db:up` (needs `.env` files, see README "Local database"); `pnpm db:reset` deletes all local data, only the user runs it. Tests still use in-memory PGlite.
 - Snapshot loop runs in the background service worker (queue in `chrome.storage`); content script only reports per-entry results.
 - Commit and push need user approval; commit messages end with the Co-Authored-By line.

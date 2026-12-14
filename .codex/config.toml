@@ -1,0 +1,3 @@
+# Run ordinary project work inside the sandbox without prompting.
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
