@@ -1,0 +1,11 @@
+prefix_rule(
+    pattern = ["git", ["commit", "push", "reset", "rebase", "merge", "restore"]],
+    decision = "prompt",
+    justification = "Confirm changes to Git history, remote branches or existing work.",
+)
+
+prefix_rule(
+    pattern = [["pnpm", "pnpm.cmd"], ["add", "install"], ["-g", "--global"]],
+    decision = "prompt",
+    justification = "Global installations affect other projects.",
+)
