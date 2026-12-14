@@ -1,14 +1,12 @@
-import { buildCapturePayload, captureFileName, entrySizeKb } from "../../lib/capture/capture-export";
 import { isOrderUrl } from "../../lib/capture/capture-filter";
 import type { BackgroundRequest, EntriesResponse, PopupRequest } from "../../lib/messages";
 import { isBusy, progress, type QueueState } from "../../lib/snapshot/snapshot-queue";
-import { clearResults, loadResults, loadState, onSnapshotChange } from "../../lib/snapshot/snapshot-storage";
+import { loadState, onSnapshotChange } from "../../lib/snapshot/snapshot-storage";
 import { checkConnection, sendToServer } from "../../lib/server/server-client";
 import { loadServerSettings, saveServerSettings } from "../../lib/server/server-settings";
 import { countUnsent, onUnsentChange, retryUnsent } from "../../lib/server/unsent-queue";
 
 const statusEl = document.getElementById("status")!;
-const listEl = document.getElementById("list")!;
 let current: EntriesResponse | null = null;
 
 async function send<T>(req: PopupRequest): Promise<T | null> {
@@ -22,43 +20,14 @@ async function send<T>(req: PopupRequest): Promise<T | null> {
 }
 
 function render() {
-  listEl.replaceChildren();
-  if (!current) {
-    statusEl.textContent = "Không kết nối được trang. Mở trang 1688 rồi tải lại trang.";
-    return;
-  }
-  statusEl.textContent = `${current.entries.length} response JSON đã bắt`;
-  current.entries.forEach((e, i) => {
-    const row = document.createElement("div");
-    row.className = "row";
-    const url = document.createElement("span");
-    url.className = "url";
-    url.textContent = `${i + 1}. [${e.status}] ${e.url}`; // textContent: never innerHTML
-    const size = document.createElement("span");
-    size.className = "size";
-    size.textContent = `${entrySizeKb(e)} KB`;
-    row.append(url, size);
-    listEl.append(row);
-  });
+  if (!current) statusEl.textContent = "Không kết nối được trang. Mở trang 1688 rồi tải lại trang.";
+  else if (current.entries.some((e) => isOrderUrl(e.url))) statusEl.textContent = "Đã bắt được dữ liệu đơn hàng.";
+  else statusEl.textContent = "Chưa thấy dữ liệu đơn hàng. Mở trang chi tiết đơn, tải lại trang rồi bấm Làm mới.";
 }
 
 async function refresh() {
   current = await send<EntriesResponse>({ type: "get-entries" });
   render();
-}
-
-function downloadJson(payload: unknown, fileName: string) {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = fileName;
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
-
-function download() {
-  if (!current || current.entries.length === 0) return;
-  downloadJson(buildCapturePayload(current), captureFileName());
 }
 
 // ---- snapshot loop (runs in the background worker; this is only its remote control) ----
@@ -95,8 +64,7 @@ function describe(state: QueueState): string {
 
 async function renderSnapshot() {
   const state = await loadState();
-  const results = await loadResults();
-  snapStatusEl.textContent = `${describe(state)} · ${Object.keys(results).length} snapshot đã lưu`;
+  snapStatusEl.textContent = describe(state);
   snapStatusEl.classList.toggle("alert", state.run === "waiting-user");
   snapButtons.start.hidden = isBusy(state);
   snapButtons.resume.hidden = state.run !== "waiting-user";
@@ -119,6 +87,8 @@ async function startSnapshots() {
   const result = await sendToServer("order", order, current.pageUrl);
   if (!result.ok) {
     snapStatusEl.textContent = result.error; // the captured entries stay here, nothing is lost
+    editingServer = true; // a wrong pairing code only shows up here, so let the user fix it
+    await renderServer();
     return;
   }
   if (result.response.type !== "order") return;
@@ -135,27 +105,18 @@ snapButtons.start.addEventListener("click", startSnapshots);
 snapButtons.resume.addEventListener("click", () => sendBackground({ type: "snapshot-resume" }));
 snapButtons.skip.addEventListener("click", () => sendBackground({ type: "snapshot-skip" }));
 snapButtons.stop.addEventListener("click", () => sendBackground({ type: "snapshot-stop" }));
-document.getElementById("snap-download")!.addEventListener("click", async () => {
-  const entries = Object.values(await loadResults());
-  if (entries.length > 0) downloadJson(buildCapturePayload({ pageUrl: "snapshot-queue", entries }), captureFileName(new Date(), "1688-snapshots"));
-});
-document.getElementById("snap-clear")!.addEventListener("click", async () => {
-  await clearResults();
-  await renderSnapshot();
-});
 onSnapshotChange(renderSnapshot);
 
 document.getElementById("refresh")!.addEventListener("click", refresh);
-document.getElementById("download")!.addEventListener("click", download);
-document.getElementById("clear")!.addEventListener("click", async () => {
-  await send({ type: "clear-entries" });
-  await refresh();
-});
 
 // ---- server connection ----
 const serverStatusEl = document.getElementById("server-status")!;
 const serverUrlEl = document.getElementById("server-url") as HTMLInputElement;
 const serverTokenEl = document.getElementById("server-token") as HTMLInputElement;
+const serverFormEl = document.getElementById("server-form")!;
+const serverEditEl = document.getElementById("server-edit") as HTMLButtonElement;
+// The form is shown only when the connection needs fixing, or when the user asks to edit it.
+let editingServer = false;
 const unsentEl = document.getElementById("unsent")!;
 const unsentTextEl = document.getElementById("unsent-text")!;
 
@@ -165,7 +126,10 @@ async function renderServer() {
   serverTokenEl.value = settings.token;
   const { connected, message } = await checkConnection();
   serverStatusEl.textContent = connected && !settings.token ? "Đã kết nối, nhưng chưa có mã ghép nối." : message;
-  serverStatusEl.classList.toggle("bad", !connected || !settings.token);
+  const ready = connected && !!settings.token;
+  serverStatusEl.classList.toggle("bad", !ready);
+  serverFormEl.hidden = ready && !editingServer;
+  serverEditEl.hidden = !ready || editingServer;
 }
 
 async function renderUnsent() {
@@ -176,6 +140,11 @@ async function renderUnsent() {
 
 document.getElementById("server-save")!.addEventListener("click", async () => {
   await saveServerSettings({ serverUrl: serverUrlEl.value.trim().replace(/\/$/, ""), token: serverTokenEl.value.trim() });
+  editingServer = false;
+  await renderServer();
+});
+serverEditEl.addEventListener("click", async () => {
+  editingServer = true;
   await renderServer();
 });
 document.getElementById("unsent-retry")!.addEventListener("click", async () => {
