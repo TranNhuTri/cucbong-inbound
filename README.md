@@ -77,14 +77,15 @@ You can also run one part: `pnpm --filter @cucbong/server dev`, `pnpm --filter @
 
 ## Load the Chrome extension
 
-1. Build it: `pnpm --filter @cucbong/extension build` (output in `apps/extension/.output/chrome-mv3`). In dev mode, `pnpm dev` already writes a dev build to `apps/extension/.output/chrome-mv3-dev`.
+1. Build it. The address of the app is fixed at build time (`VITE_SERVER_URL`, see `apps/extension/.env.example`); a production build refuses to build without it:
+   `VITE_SERVER_URL=http://localhost:5688 pnpm --filter @cucbong/extension build` (output in `apps/extension/.output/chrome-mv3`; in PowerShell: `$env:VITE_SERVER_URL="http://localhost:5688"; pnpm --filter @cucbong/extension build`). `pnpm dev` writes a dev build to `apps/extension/.output/chrome-mv3-dev` and defaults to `http://localhost:5688`. After changing the address, rebuild and reload the extension.
 2. Open `chrome://extensions`, turn on **Developer mode**.
 3. Click **Load unpacked** and select the output folder.
-4. Open the extension popup and check the server URL is `http://localhost:5688` (the default).
-5. Paste the pairing token once into the popup. The server prints it on start (`Pairing token (paste once into the extension popup): ...`). Treat it like a password and do not share it.
-6. Log in to 1688 in Chrome and open your paid orders page. The extension captures the orders and sends them to the server.
+4. Sign in to the web app, open **Cài đặt** and press **Ghép nối tiện ích**. The extension stores the token by itself and the page says "Đã ghép nối". If the page does not see the extension (it was loaded after the page), reload the page and press the button again. As a fallback, copy the token into the extension popup.
+5. Log in to 1688 in Chrome and open your paid orders page. The extension captures the orders and sends them to the server.
+6. **Images:** open a product's snapshot page (the link in the order's product list). A small panel "Cục Bông: tải ảnh" offers "Tải ảnh sản phẩm này" and "Tải ảnh cả đơn". One zip lands in the Downloads folder, with one numbered folder per product.
 
-The snapshot loop opens product snapshot tabs one at a time with a delay and stops on a captcha. Do not interfere with it while it runs.
+The snapshot loop opens product snapshot tabs one at a time with a delay and stops on a captcha. Do not interfere with it while it runs. Only one person at a time can run it for the shop; the popup tells you who has it.
 
 ## Typical flow
 

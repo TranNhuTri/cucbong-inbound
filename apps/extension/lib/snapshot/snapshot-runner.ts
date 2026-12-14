@@ -20,6 +20,13 @@ import { snapshotUrl, type SnapshotTarget } from "./snapshot-targets";
 
 export const WATCHDOG_ALARM = "snapshot-watchdog";
 
+/** The shop-wide snapshot lock, as the loop needs it (the server client implements it). */
+export interface SnapshotLockPort {
+  /** "lost": someone else has the lock or the token stopped working, so the loop must stop. */
+  renew(): Promise<"ok" | "lost" | "unreachable">;
+  release(): Promise<void>;
+}
+
 /**
  * Drives the loop: one real tab at a time, random pause between tabs, pause for the user on
  * captcha. It only opens the snapshot pages a person could open and observes what the page
@@ -29,6 +36,8 @@ export const WATCHDOG_ALARM = "snapshot-watchdog";
 export class SnapshotRunner {
   private chain: Promise<unknown> = Promise.resolve();
   private wakeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(private readonly lock: SnapshotLockPort) {}
 
   /** Steps never overlap: each one reads, changes and saves the state as a unit. */
   private serial<T>(step: () => Promise<T>): Promise<T> {
@@ -132,9 +141,13 @@ export class SnapshotRunner {
     await this.commit(pauseForUser(state, reason));
   }
 
-  /** Saves, then arms the next wake-up and updates the toolbar badge. */
+  /** Saves, keeps the shop lock in step, then arms the next wake-up and updates the toolbar badge. */
   private async commit(state: QueueState): Promise<void> {
+    const wasBusy = isBusy(await loadState());
     await saveState(state);
+    // The lock is kept alive while the loop runs and given back as soon as it is over.
+    if (state.run === "running") void this.lock.renew().then((result) => result === "lost" && void this.stop());
+    else if (wasBusy && !isBusy(state)) void this.lock.release();
     this.scheduleWake(state);
     await this.showBadge(state);
   }

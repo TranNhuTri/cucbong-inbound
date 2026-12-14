@@ -38,6 +38,13 @@ describe("orders", () => {
     expect(stored?.unreadableFields).toEqual(["carriage"]);
   });
 
+  it("finds the order and product that own a line id", async () => {
+    await repository.saveOrder(order, []);
+    const line = order.lines[1]!;
+    expect(await repository.findLineOwner(line.lineId)).toEqual({ orderId: order.orderId, productId: line.productId });
+    expect(await repository.findLineOwner("nope")).toBeUndefined();
+  });
+
   it("returns undefined for an unknown order", async () => {
     expect(await repository.getOrder("nope")).toBeUndefined();
   });

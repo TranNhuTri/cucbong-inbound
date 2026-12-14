@@ -165,6 +165,12 @@ export function createRepository(db: Database) {
       return row ? toProduct(row) : undefined;
     },
 
+    // A snapshot page only knows its entry (line) id: this finds the order and product it belongs to.
+    async findLineOwner(lineId: string): Promise<{ orderId: string; productId: string } | undefined> {
+      const row = await db.query.orderLines.findFirst({ where: eq(orderLines.lineId, lineId), columns: { orderId: true, productId: true } });
+      return row ?? undefined;
+    },
+
     async listOrders(): Promise<OrderSummary[]> {
       const rows = await db
         .select({

@@ -1,7 +1,7 @@
-import type { SnapshotLock } from "@cucbong/core";
+import { PAIR_MESSAGE_TYPE, pairAckSchema, type SnapshotLock } from "@cucbong/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Link, LockOpen, Save, Trash2 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthGate";
 import { Button } from "../components/ui/button";
@@ -12,19 +12,37 @@ import { strings } from "../strings";
 
 const text = strings.settings;
 
-// The extension listens for this message on the web page (T5). It goes only to this page's own origin.
-export const PAIR_MESSAGE_TYPE = "cucbong:pair";
+// How long to wait for the extension to confirm before suggesting the manual way.
+const PAIR_ACK_WAIT_MS = 2000;
+type PairState = "idle" | "waiting" | "paired" | "missing";
 
 function ExtensionPairing() {
   const queryClient = useQueryClient();
   const info = useQuery({ queryKey: ["extension-token"], queryFn: api.getExtensionToken });
   const [shown, setShown] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [pairState, setPairState] = useState<PairState>("idle");
+
+  // The extension answers on this same page; no answer in time means it is not installed or not updated.
+  useEffect(() => {
+    if (pairState !== "waiting") return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.source === window && event.origin === window.location.origin && pairAckSchema.safeParse(event.data).success) setPairState("paired");
+    };
+    window.addEventListener("message", onMessage);
+    const timer = window.setTimeout(() => setPairState((state) => (state === "waiting" ? "missing" : state)), PAIR_ACK_WAIT_MS);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      window.clearTimeout(timer);
+    };
+  }, [pairState]);
+
   const create = useMutation({
     mutationFn: api.createExtensionToken,
     onSuccess: (created) => {
       setShown(created.token);
       setCopied(false);
+      setPairState("waiting");
       window.postMessage({ type: PAIR_MESSAGE_TYPE, token: created.token, serverUrl: window.location.origin }, window.location.origin);
       void queryClient.invalidateQueries({ queryKey: ["extension-token"] });
     },
@@ -33,6 +51,7 @@ function ExtensionPairing() {
     mutationFn: api.revokeExtensionToken,
     onSuccess: () => {
       setShown(null);
+      setPairState("idle");
       void queryClient.invalidateQueries({ queryKey: ["extension-token"] });
     },
   });
@@ -55,10 +74,13 @@ function ExtensionPairing() {
         ) : info.isError ? (
           <p className="text-danger">{strings.error(info.error.message)}</p>
         ) : (
-          <p className="text-ink-soft">{paired ? text.pairing.current(current.hint, formatDate(current.createdAt), current.lastUsedAt ? formatDate(current.lastUsedAt) : null) : text.pairing.none}</p>
+          <p className="text-ink-soft">{paired ? text.pairing.current(current.hint, formatDate(current.createdAt), current.lastUsedAt ? formatDate(current.lastUsedAt) : null, pairState === "paired") : text.pairing.none}</p>
         )}
-        {shown && (
+        {pairState === "waiting" && <p className="text-sm text-ink-soft">{text.pairing.waiting}</p>}
+        {pairState === "paired" && <p className="text-sm text-success">{text.pairing.paired}</p>}
+        {shown && pairState !== "paired" && (
           <div className="flex w-full flex-col items-start gap-2">
+            {pairState === "missing" && <p className="text-sm text-danger">{text.pairing.missing}</p>}
             <p className="text-sm text-danger">{text.pairing.shownOnce}</p>
             <code className="block w-full break-all rounded-lg bg-brand-soft p-3">{shown}</code>
             <Button onClick={() => void copy(shown)}>

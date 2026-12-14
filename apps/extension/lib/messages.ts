@@ -39,4 +39,9 @@ export type BackgroundRequest =
   /** From a snapshot tab: a captcha showed up. */
   | { type: "captcha-detected" }
   /** From any tab on load: is this the tab the loop is waiting on? */
-  | { type: "job-tab-check" };
+  | { type: "job-tab-check" }
+  /** From a snapshot page: download the product's (or the whole order's) images into one zip. */
+  | { type: "images-download"; entryId: string; scope: "product" | "order" };
+
+/** The answer to a request that can be refused (lock taken, wrong token, already busy). */
+export type RequestResult = { ok: true } | { ok: false; message: string };

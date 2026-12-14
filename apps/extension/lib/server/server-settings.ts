@@ -1,4 +1,7 @@
-// Where the local server is and the pairing token (pasted once by the user). Stored only in the extension.
+import { resolveServerUrl } from "./build-config";
+
+// Where the app is and the pairing token. The address is fixed at build time (VITE_SERVER_URL) and replaced by
+// the web app's own address when pairing; the token comes from pairing or is pasted by hand. Stored only here.
 const KEY = "serverSettings";
 
 interface ServerSettings {
@@ -6,12 +9,12 @@ interface ServerSettings {
   token: string;
 }
 
-const DEFAULT_SERVER_URL = "http://localhost:5688";
+export const BUILD_SERVER_URL = resolveServerUrl(import.meta.env);
 
 export async function loadServerSettings(): Promise<ServerSettings> {
   const stored = await browser.storage.local.get(KEY);
   const saved = stored[KEY] as Partial<ServerSettings> | undefined;
-  return { serverUrl: saved?.serverUrl || DEFAULT_SERVER_URL, token: saved?.token ?? "" };
+  return { serverUrl: saved?.serverUrl || BUILD_SERVER_URL, token: saved?.token ?? "" };
 }
 
 export async function saveServerSettings(settings: ServerSettings): Promise<void> {

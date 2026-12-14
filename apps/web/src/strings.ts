@@ -62,14 +62,23 @@ export const strings = {
     pairing: {
       title: "Ghép nối tiện ích Chrome",
       none: "Chưa ghép nối tiện ích.",
-      current: (hint: string, createdAt: string, lastUsedAt: string | null) =>
-        `Đang ghép nối (mã ${hint}), tạo lúc ${createdAt}${lastUsedAt ? `, dùng gần nhất ${lastUsedAt}` : ", chưa dùng lần nào"}.`,
+      // The server only knows when a code was issued and last used, not whether the extension stored it.
+      current: (hint: string, createdAt: string, lastUsedAt: string | null, extensionConfirmed: boolean) =>
+        `Mã ghép nối hiện tại: ${hint}, tạo lúc ${createdAt}. ` +
+        (lastUsedAt
+          ? `Tiện ích dùng gần nhất lúc ${lastUsedAt}.`
+          : extensionConfirmed
+            ? "Tiện ích đã nhận mã; lần dùng đầu tiên sẽ hiện ở đây."
+            : "Chưa có lần dùng nào: mở popup tiện ích để kiểm tra kết nối."),
       create: "Ghép nối tiện ích",
       recreate: "Tạo mã mới",
       revoke: "Thu hồi",
       confirmRevoke: "Thu hồi mã? Tiện ích đang dùng mã này sẽ không gửi đơn được nữa.",
       warnReplace: "Tạo mã mới sẽ vô hiệu mã cũ ở mọi máy khác.",
-      shownOnce: "Mã chỉ hiện một lần. Dán vào popup của tiện ích, rồi đóng khung này.",
+      shownOnce: "Mã chỉ hiện một lần. Nếu tiện ích không tự nhận, dán mã vào popup của tiện ích.",
+      waiting: "Đang ghép nối với tiện ích...",
+      paired: "Đã ghép nối với tiện ích Chrome. Bạn có thể dùng tiện ích ngay.",
+      missing: "Chưa thấy tiện ích trả lời. Hãy bật tiện ích Cục Bông Inbound trong Chrome, tải lại trang này rồi tạo mã mới, hoặc dán mã bên dưới vào popup.",
       copy: "Sao chép",
       copied: "Đã sao chép",
     },

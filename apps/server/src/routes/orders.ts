@@ -17,6 +17,14 @@ export function orderRoutes({ repo, accounts, fetchImage, now }: AppContext) {
   const session = authenticate({ accounts, now }, ["session"]);
   const sessionOrToken = authenticate({ accounts, now }, ["session", "token"]);
 
+  async function planForOrder(orderId: string, productId?: string) {
+    const detail = await getOrderDetail(repo, orderId);
+    if (!detail) return "no_order";
+    const descriptions = new Map<string, string[]>();
+    for (const { productId: id } of detail.products) descriptions.set(id, parseDescriptionImages(await repo.getRawPayload("snapshot", id)));
+    return buildImagePlan(detail.order, detail.products, descriptions, productId);
+  }
+
   return new Hono<AuthEnv>()
     .get("/orders", session, async (c) => {
       const [orders, images] = await Promise.all([repo.listOrders(), repo.getFirstImageUrls()]);
@@ -64,12 +72,19 @@ export function orderRoutes({ repo, accounts, fetchImage, now }: AppContext) {
     })
     // The extension asks what to download for one product (?product=) or for the whole order.
     .get("/orders/:id/image-plan", sessionOrToken, async (c) => {
-      const detail = await getOrderDetail(repo, c.req.param("id"));
-      if (!detail) return apiError(c, 404, "not_found", "Không tìm thấy đơn hàng");
-      const descriptions = new Map<string, string[]>();
-      for (const { productId: id } of detail.products) descriptions.set(id, parseDescriptionImages(await repo.getRawPayload("snapshot", id)));
-      const plan = buildImagePlan(detail.order, detail.products, descriptions, c.req.query("product"));
+      const plan = await planForOrder(c.req.param("id"), c.req.query("product"));
+      if (plan === "no_order") return apiError(c, 404, "not_found", "Không tìm thấy đơn hàng");
       return plan ? c.json(imagePlanResponseSchema.parse(plan)) : apiError(c, 404, "not_found", "Không tìm thấy sản phẩm");
+    })
+    // A snapshot page knows only its entry id: find the order, then plan one product or the whole order.
+    .get("/image-plan", sessionOrToken, async (c) => {
+      const entryId = c.req.query("entryId");
+      const scope = c.req.query("scope");
+      if (!entryId || (scope !== "product" && scope !== "order")) return apiError(c, 400, "validation", "Cần entryId và scope (product hoặc order)");
+      const owner = await repo.findLineOwner(entryId);
+      if (!owner) return apiError(c, 404, "not_found", "Không tìm thấy sản phẩm của trang này. Hãy lấy đơn trước.");
+      const plan = await planForOrder(owner.orderId, scope === "product" ? owner.productId : undefined);
+      return plan && plan !== "no_order" ? c.json(imagePlanResponseSchema.parse(plan)) : apiError(c, 404, "not_found", "Không tìm thấy sản phẩm");
     })
     .delete("/orders/:id", session, requireManager, async (c) => {
       if (!(await repo.deleteOrder(c.req.param("id")))) return apiError(c, 404, "not_found", "Không tìm thấy đơn hàng");
