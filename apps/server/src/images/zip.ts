@@ -1,6 +1,6 @@
 import { crc32 } from "node:zlib";
 
-export interface ZipEntry {
+interface ZipEntry {
   // Forward slashes make folders, for example "1/2.jpg". ASCII only.
   path: string;
   data: Buffer;

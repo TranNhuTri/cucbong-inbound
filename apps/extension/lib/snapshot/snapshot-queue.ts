@@ -4,12 +4,12 @@ import type { SnapshotTarget } from "./snapshot-targets";
 // the runner passes timestamps in, so every step is deterministic and the whole state
 // can be saved to chrome.storage and restored after the service worker is killed.
 
-export type ItemStatus = "pending" | "active" | "done" | "failed";
-export interface SnapshotItem extends SnapshotTarget {
+type ItemStatus = "pending" | "active" | "done" | "failed";
+interface SnapshotItem extends SnapshotTarget {
   status: ItemStatus;
 }
 
-export type RunStatus = "idle" | "running" | "waiting-user" | "finished" | "stopped";
+type RunStatus = "idle" | "running" | "waiting-user" | "finished" | "stopped";
 export type PauseReason = "captcha" | "timeout" | "tab-closed";
 
 export interface QueueState {
@@ -34,7 +34,7 @@ export const IDLE_STATE: QueueState = {
   reason: null,
 };
 
-export type DueAction = "open-next" | "timeout" | "none";
+type DueAction = "open-next" | "timeout" | "none";
 
 export function startQueue(targets: SnapshotTarget[], now: number): QueueState {
   if (targets.length === 0) return IDLE_STATE;

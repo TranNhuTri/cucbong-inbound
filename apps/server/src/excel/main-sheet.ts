@@ -70,7 +70,7 @@ interface FeeRow {
   value: number | null;
 }
 
-export interface MainSheetInput {
+interface MainSheetInput {
   detail: OrderDetailResponse;
   priceSummary: OrderPriceItem[];
   exchangeRate: number;

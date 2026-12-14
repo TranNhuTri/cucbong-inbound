@@ -16,7 +16,7 @@ const CAPTCHA_SELECTORS = [
 ];
 
 /** `hasSelector` is injected so this stays testable without a DOM. */
-export function looksLikeCaptcha(url: string, hasSelector: (selector: string) => boolean): boolean {
+function looksLikeCaptcha(url: string, hasSelector: (selector: string) => boolean): boolean {
   const lower = url.toLowerCase();
   return CAPTCHA_URL_HINTS.some((h) => lower.includes(h)) || CAPTCHA_SELECTORS.some(hasSelector);
 }

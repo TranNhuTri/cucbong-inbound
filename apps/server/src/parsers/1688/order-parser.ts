@@ -2,7 +2,7 @@ import { orderSchema, type Order, type OrderLine } from "@cucbong/core";
 import { ParseError } from "./parse-error";
 import { isRecord, readText, readWholeNumber, withHttps, type RawRecord } from "./raw-readers";
 
-export interface ParseOrderResult {
+interface ParseOrderResult {
   order: Order;
   // 1688 key paths we expected but could not read, for example "carriage" or "orderEntries[0].sourceId".
   unreadableFields: string[];

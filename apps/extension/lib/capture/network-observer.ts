@@ -10,7 +10,7 @@ export interface ObservedResponse {
   text: string;
 }
 
-export type ResponseListener = (response: ObservedResponse) => void;
+type ResponseListener = (response: ObservedResponse) => void;
 
 export function observeFetch(listener: ResponseListener): void {
   const origFetch = window.fetch;

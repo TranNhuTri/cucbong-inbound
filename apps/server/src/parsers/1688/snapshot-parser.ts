@@ -2,7 +2,7 @@ import { productSchema, type Product } from "@cucbong/core";
 import { ParseError } from "./parse-error";
 import { isRecord, readNumber, readText, readWholeNumber, withHttps, type RawRecord } from "./raw-readers";
 
-export interface ParseSnapshotResult {
+interface ParseSnapshotResult {
   product: Product;
   // 1688 key paths we expected but could not read, for example "tradeInfo.priceRange".
   unreadableFields: string[];

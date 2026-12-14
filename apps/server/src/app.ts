@@ -22,7 +22,7 @@ export interface AppDeps {
 }
 
 // Browser pages of other sites must not talk to this server; the extension and our own pages may.
-export function isAllowedOrigin(origin: string): boolean {
+function isAllowedOrigin(origin: string): boolean {
   return /^chrome-extension:\/\//.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 }
 

@@ -3,13 +3,13 @@ import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { Database } from "./database";
 import { orderLines, orders, products, rawPayloads, settings } from "./schema";
 
-export interface LineTranslation {
+interface LineTranslation {
   lineId: string;
   nameVi: string;
   variantVi: string;
 }
 
-export interface StoredOrder {
+interface StoredOrder {
   order: Order;
   products: Product[];
   unreadableFields: string[];
@@ -24,7 +24,7 @@ export interface OrderSummary {
   totalPaidFen: number;
 }
 
-export interface RawPayloadInput {
+interface RawPayloadInput {
   type: "order" | "snapshot";
   externalId: string;
   rawData: unknown;
