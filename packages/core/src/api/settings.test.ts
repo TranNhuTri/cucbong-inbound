@@ -39,3 +39,14 @@ describe("updateOrderInputsRequestSchema", () => {
     expect(updateOrderInputsRequestSchema.safeParse({ exchangeRate: 0 }).success).toBe(false);
   });
 });
+
+describe("updateOrderInputsRequestSchema expectedVersion", () => {
+  it("accepts the version the editor loaded", () => {
+    expect(updateOrderInputsRequestSchema.safeParse({ notes: "x", expectedVersion: 2 }).success).toBe(true);
+  });
+
+  it("rejects a version below 1 or a fraction", () => {
+    expect(updateOrderInputsRequestSchema.safeParse({ expectedVersion: 0 }).success).toBe(false);
+    expect(updateOrderInputsRequestSchema.safeParse({ expectedVersion: 1.5 }).success).toBe(false);
+  });
+});

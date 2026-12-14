@@ -86,3 +86,18 @@ describe("orderDetailResponseSchema inputs and translations", () => {
     expect(orderDetailResponseSchema.safeParse({ order, products: [product], inputs }).success).toBe(false);
   });
 });
+
+describe("orderMetaSchema (shared workspace: who and when)", () => {
+  const meta = { version: 3, importedBy: { userId: "u1", displayName: "Linh" }, updatedBy: null, updatedAt: "2026-12-14T08:00:00Z" };
+
+  it("is optional on the order list item and the order detail until the server fills it (T3)", () => {
+    expect(orderDetailResponseSchema.safeParse({ order, products: [product] }).success).toBe(true);
+    expect(orderDetailResponseSchema.safeParse({ order, products: [product], meta }).success).toBe(true);
+    const summary = { orderId: "order-1", paidAt: "2026-12-11T10:00:00Z", lineCount: 9, totalPaidFen: 25370 };
+    expect(orderListResponseSchema.safeParse({ orders: [{ ...summary, meta }] }).success).toBe(true);
+  });
+
+  it("rejects a version below 1", () => {
+    expect(orderDetailResponseSchema.safeParse({ order, products: [product], meta: { ...meta, version: 0 } }).success).toBe(false);
+  });
+});

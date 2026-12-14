@@ -1,7 +1,7 @@
 # M4 detail: shared shop workspace and deploy
 
 Parent: `PLAN.md`. Runs before M2 (SEO): release Excel export to the shop's staff first. **Status: PROPOSED (revision 2, 2026-12-13), waiting for the user's review. Nothing here is built.**
-**Revision 2:** (1) AI key and AI settings are out of M4, they are discussed and built in M2; (2) new section "Data security on the free platforms" with data minimization and new decisions D11-D14; (3) DB backups de-scoped (D13): the exported Excel is the shop's record, the DB is a working store; (4) user answers of 2026-12-14: D9, D11, D12, D14 confirmed; extra hardening D15-D19 added; the 1688 delivery contact is the forwarding warehouse's; no translation in M4 (product names stay Chinese).
+**Revision 2:** (1) AI key and AI settings are out of M4, they are discussed and built in M2; (2) new section "Data security on the free platforms" with data minimization and new decisions D11-D14; (3) DB backups de-scoped (D13): the exported Excel is the shop's record, the DB is a working store; (4) user answers of 2026-12-14: D9, D11, D12, D14 confirmed; extra hardening D15-D19 added; the 1688 delivery contact is the forwarding warehouse's; no translation in M4 (product names stay Chinese); (5) user decision of 2026-12-14: the **audit log is dropped from M4** (D20), the snapshot lock stays.
 **Done when:** 2-3 invited staff sign in to the hosted web app, pair their Chrome extension, import the shop's 1688 orders, see the **same shared order list**, export Excel and download product images per product, on Render + Neon.
 
 ## Business model (agreed with the user)
@@ -37,7 +37,7 @@ These limits come from the vendors' pages found on 2026-12-13 and can change: re
 | Contact details inside the raw 1688 order JSON (name, phone, address) | Medium: it is the **forwarding warehouse's** contact (confirmed by the user), business data, not customers' | 1688 order payload, kept as `raw` for re-parse | **Do not store them** anyway (D11). The parsed `Order` model has no such fields, so the Excel does not need them. |
 | Orders, prices, supplier, product names and images | Medium (business information, not personal) | Parsed from 1688 | Kept in Neon. Loss is recoverable by re-import. |
 | Staff-entered inputs (shipping fee, discounts, notes, edited translations) | Medium | Staff | Kept in Neon; the exported Excel holds a copy, so a DB loss means re-entering them from the last Excel. |
-| Audit log (who did what, sign-in times) | Low-medium (staff personal data) | Our app | Kept, no passwords or tokens inside, no IP addresses unless needed (decide in T3). |
+| Who/when on orders (`importedBy`, `updatedBy`, `updatedAt`) and `lastSignInAt` on users | Low (staff personal data) | Our app | Kept. No audit log in M4 (D20). |
 
 Confirmed by the user (2026-12-14): the 1688 delivery contact is the **forwarding warehouse's**, not end customers'. Severity is medium; D11 still removes it (nothing needs it, and it shrinks the stored rows).
 
@@ -73,7 +73,7 @@ Confirmed by the user (2026-12-14): the 1688 delivery contact is the **forwardin
 | # | Question | Proposal |
 | --- | --- | --- |
 | D1 | Users | Invite-only, up to about 20, one shop. No public sign-up. |
-| D2 | Roles | **manager**: create/disable accounts, set global settings (exchange rate, margin), delete orders, release the snapshot lock, view the audit log. **staff**: import, edit, export, download images. |
+| D2 | Roles | **manager**: create/disable accounts, set global settings (exchange rate, margin), delete orders, release the snapshot lock. **staff**: import, edit, export, download images. |
 | D3 | Accounts | The manager creates an account and gets a **one-time invite link** (valid 48 hours, D18) the person uses to set a password. Password reset works the same way. No email service needed in M4. |
 | D4 | AI | **Out of M4.** Discussed and built in M2. Nothing in M4 adds or changes AI key handling. |
 | D5 | Database | **Move from SQLite (libsql) to Neon Postgres**, Drizzle `pg-core`. Repositories keep their interfaces; business-rule tests stay unchanged. Postgres driver and test database (in-memory PGlite or a Neon dev branch) are chosen at the start of T2. |
@@ -91,6 +91,7 @@ Confirmed by the user (2026-12-14): the 1688 delivery contact is the **forwardin
 | D17 | DB exposure | Neon free is expected to have no IP allowlist (check in T7), so the DB is reachable by anyone with the connection string: long generated passwords for both DB roles, `sslmode=require`, connection string only in Render env, rotation steps in `DEPLOY.md`. |
 | D18 | Invite and reset links | Valid **48 hours**, one-time, stored as a hash; a new link cancels the previous one; the manager can revoke. |
 | D19 | Deploy safety | `main` protected on GitHub: merge only by PR with CI (typecheck, lint, tests) green. Render deploys from `main` only, and only after CI passes if Render offers that option (check in T7). Rollback steps in `DEPLOY.md`. |
+| D20 | Audit log | **Dropped from M4 (user, 2026-12-14).** Who/when on orders (`importedBy`, `updatedBy`, `updatedAt`) and `lastSignInAt` on users cover the pilot. Revisit after T8 if a full history of who did what is needed. |
 
 ## Shared-workspace rules (new business logic, TDD)
 - **Dedupe by 1688 order id, globally.** Two people importing the same order update one record.
@@ -99,7 +100,7 @@ Confirmed by the user (2026-12-14): the 1688 delivery contact is the **forwardin
 - **Snapshot lock:** one shop-wide lock so two people do not run the snapshot loop at once (it uses the shared 1688 session and risks a captcha). The lock has an owner and an expiry so a closed browser does not block everyone; the manager can release it.
 - **Approved content is never overwritten** by re-import (existing rule, unchanged).
 - **Delete:** manager only.
-- **Audit log:** who imported, edited, exported, deleted, signed in, created or disabled accounts. Never contains passwords, tokens or order contact details.
+- **No audit log in M4 (D20).** The who/when fields on orders and `lastSignInAt` on users are the only trail; full history of edits is not kept.
 - **Disabled user:** sessions and extension token stop working immediately.
 - **Shared 1688 account is the shop's matter:** when someone leaves, disable them here and change the 1688 password.
 
@@ -127,12 +128,13 @@ T1 ─▶ T2 ─▶ T3 ─▶ T4 ─▶ T5 ─▶ T6 ─▶ T7 ─▶ T8
 ### T1. Security rules and core schemas (TDD)
 - Update `SECURITY.md` (hosted, HTTPS only, sessions, per-user hashed tokens, roles, data minimization D11, logging rule, secrets only in Render env, no DB backup by decision D13, vendor limits and the risk register link), and the conflicting lines in `PROJECT-STRUCTURE.md` / `CODING-GUIDELINES.md`. **No AI-key text is added or removed.**
 - `guard.mjs`: keep all current rules; add: block writing a Postgres connection string with a password into a file.
-- `packages/core`: `User`, `Role`, sign-in request/response, invite, set-password, extension token (created vs info, token only in created), snapshot lock, audit event, order version fields and `expectedVersion` on edits, conflict response, image-plan response. **No settings/AI schemas change.**
+- `packages/core`: `User`, `Role`, sign-in request/response, invite, set-password, extension token (created vs info, token only in created), snapshot lock, order version fields and `expectedVersion` on edits, conflict response, image-plan response. **No settings/AI schemas change.**
 - **Done:** schemas + tests approved by the user.
+- **Status: implemented, waiting for the user's review.** Choices made (proposals, change on request): password minimum 10 characters; `displayName` required; no IP in any schema; `expectedVersion` and order `meta` are **optional** in T1 so existing tests and web keep passing, and become required in T3; errors are one `apiErrorSchema` with a code enum (version conflict is a plain code); the image plan returns `{ orderId, folders: [{ folder, productId, imageUrls }] }`, with folder names `NN - <name>`; snapshot lock is a union on `held`. No audit schemas (D20).
 
 ### T2. Data layer: SQLite → Postgres, shared columns, data minimization (TDD)
 - First, pick the Postgres driver and the test database approach (PGlite vs Neon dev branch); record the choice here.
-- Drizzle `pg-core` schema and migrations; add `users`, `sessions`, `invites`, `extension_tokens`, `snapshot_lock`, `audit_log`, `sign_in_attempts` (D16); add `importedBy`, `updatedBy`, `updatedAt`, `version` to orders. Two DB roles: app (DML only) and migration (DDL).
+- Drizzle `pg-core` schema and migrations; add `users`, `sessions`, `invites`, `extension_tokens`, `snapshot_lock`, `sign_in_attempts` (D16); add `importedBy`, `updatedBy`, `updatedAt`, `version` to orders. Two DB roles: app (DML only) and migration (DDL).
 - `redactOrderPayload` in `parsers/1688/` (TDD on the masked fixture), called by ingest before saving; key paths recorded here after a structure-only inspection.
 - Repositories keep their interfaces; **existing business tests stay as they are** (never edited to pass). Add contract tests for dedupe, version conflict, lock expiry.
 - One-off script to copy the owner's local SQLite orders into Neon, **redacting first**, or skip it and re-import.
@@ -140,11 +142,11 @@ T1 ─▶ T2 ─▶ T3 ─▶ T4 ─▶ T5 ─▶ T6 ─▶ T7 ─▶ T8
 
 ### T3. Auth and API
 - Sign-in/out, session middleware, role checks, invite and reset links, disable user, per-user extension token (ingest uses it), sign-in rate limit stored in the DB (D16), `Origin` check on writes (D15), invite/reset links per D18, CORS limited to the app origin (no wildcard), security headers, request logging that records ids only.
-- Snapshot lock endpoints, concurrency check on edits, audit writes, image-plan endpoint. Global settings (exchange rate, margin) editable by the manager only.
+- Snapshot lock endpoints, concurrency check on edits, image-plan endpoint. Global settings (exchange rate, margin) editable by the manager only.
 - **Done:** API tests (no session = 401; staff on manager route = 403; disabled user = 401; stale version = 409; lock held = 409; cookie write with a wrong or missing `Origin` = 403; rate limit still applies after a server restart; used or expired invite link = rejected; log output contains no email/token/payload).
 
 ### T4. Web: sign-in, users, pairing
-- Sign-in page, sign-out in the sidebar, manager's users page (create, invite link, disable, reset), audit log view, "Ghép nối tiện ích" button, "who/when" shown on orders, conflict message, "server is waking up" state. Vietnamese labels.
+- Sign-in page, sign-out in the sidebar, manager's users page (create, invite link, disable, reset), "Ghép nối tiện ích" button, "who/when" shown on orders, conflict message, "server is waking up" state. Vietnamese labels.
 - Global settings visible and editable by the manager only; staff see them read-only.
 - **Done:** user runs the flow on a dev database.
 
@@ -172,4 +174,4 @@ T1 ─▶ T2 ─▶ T3 ─▶ T4 ─▶ T5 ─▶ T6 ─▶ T7 ─▶ T8
 - Fix issues, mark M4 done. **Done:** the user accepts.
 
 ## Out of M4
-AI key, AI settings and SEO generation (M2, on the same shared model), public sign-up, billing, email delivery, SSO, Shopee bulk-upload template (Phase 2).
+Audit log (D20, revisit after T8), AI key, AI settings and SEO generation (M2, on the same shared model), public sign-up, billing, email delivery, SSO, Shopee bulk-upload template (Phase 2).

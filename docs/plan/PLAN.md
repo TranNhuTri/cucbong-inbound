@@ -28,12 +28,12 @@ Follows the roadmap in `PRD.md`. Each phase ends with a concrete, checkable resu
 **Done when:** a real order becomes an Excel file with sheets 1, 2, 4.
 
 ## M4: Shared shop workspace and deploy (PROPOSED, awaiting review) — runs NEXT, before M2
-**Order:** the user wants Excel export released to the shop's staff before any AI feature, so M4 comes before M2 (IDs are kept). Per-user AI keys are postponed: translation (M1) keeps using the one global key, manager-only. SEO generation (M2) is not part of the release.
-**Scope:** invite-only accounts (manager/staff), one shared order list for the shop, per-user extension token, snapshot lock, audit log, image download by the extension into per-product folders, SQLite to Neon Postgres, deploy on Render (server + web) + Neon (DB), both free tiers. Task detail: `M4-MULTI-USER-DEPLOY.md` (T1-T8).
+**Order:** the user wants Excel export released to the shop's staff before any AI feature, so M4 comes before M2 (IDs are kept). AI is out of M4 (no AI key or AI settings work, no translation: product names stay Chinese); M2 decides how the AI part works. SEO generation (M2) is not part of the release.
+**Scope:** invite-only accounts (manager/staff), one shared order list for the shop, per-user extension token, snapshot lock, image download by the extension into per-product folders, SQLite to Neon Postgres, deploy on Render (server + web) + Neon (DB), both free tiers. Task detail: `M4-MULTI-USER-DEPLOY.md` (T1-T8).
 1. Security rules and core schemas; data layer to Postgres with shared-workspace rules (TDD).
 2. Sign-in, invite links, per-user extension token, web users page, one-click pairing.
 3. Extension image download (snapshot page, folders named by product, order preserved); remove server image code.
-4. Render + Neon deploy (measure wake-up times there), DB backup, acceptance with 2-3 staff.
+4. Render + Neon deploy (measure wake-up times there), acceptance with 2-3 staff. No DB backup (D13) and no audit log (D20) in M4.
 
 **Done when:** invited staff share one order list on the hosted app, export Excel and download images per product.
 

@@ -62,7 +62,9 @@ Do not add a pattern for a single use. Three similar lines beat a premature abst
 - Never read or print values from `apps/server/test/fixtures/raw/` (name, phone, address); look at structure only.
 - Never call 1688 yourself; the extension only observes what the page requests.
 - Render untrusted text with `textContent`, never `innerHTML`.
-- No secrets in code or logs; AI keys and pairing tokens live in the `settings` table.
+- No secrets in code or logs; AI keys live in the `settings` table. Extension tokens, session ids and invite links are stored only as hashes and never logged.
+- Every server route declares which role may call it (none, staff or manager); a route without a role check is a bug.
+- Database access goes through Drizzle with parameters; never build SQL by concatenating input.
 
 ## 7. Cleanup checklist (run on every change)
 
