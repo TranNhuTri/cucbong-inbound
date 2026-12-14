@@ -1,29 +1,30 @@
 import { serve } from "@hono/node-server";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { createAiSdkTranslator } from "./ai/ai-sdk-translator";
 import { createApp } from "./app";
 import { downloadImage } from "./images/image-fetcher";
 import { loadConfig } from "./config";
+import { createAccountRepository } from "./db/account-repository";
 import { openDatabase } from "./db/database";
 import { createRepository } from "./db/repository";
-import { ensurePairingToken } from "./services/settings-service";
+import { createSignInAttemptRepository } from "./db/sign-in-attempt-repository";
+import { createSnapshotLockRepository } from "./db/snapshot-lock-repository";
 
 const config = loadConfig();
-const repo = createRepository(await openDatabase(config.databaseUrl));
-const pairingToken = await ensurePairingToken(repo);
+const db = await openDatabase(config.databaseUrl);
 
 const webDir = fileURLToPath(new URL("../../web/dist", import.meta.url));
 const app = createApp({
-  repo,
-  pairingToken,
-  createTranslator: createAiSdkTranslator,
+  repo: createRepository(db),
+  accounts: createAccountRepository(db),
+  lock: createSnapshotLockRepository(db),
+  attempts: createSignInAttemptRepository(db),
+  config,
   fetchImage: downloadImage,
   ...(existsSync(webDir) ? { webDir } : {}),
 });
 
-// Bound to localhost only: nothing else on the network can reach it.
-serve({ fetch: app.fetch, port: config.port, hostname: "127.0.0.1" }, () => {
-  console.log(`Cục Bông Inbound: http://localhost:${config.port}`);
-  console.log(`Pairing token (paste once into the extension popup): ${pairingToken}`);
+// Behind a proxy (Render) the platform sets the host; on a laptop only this computer can reach the server.
+serve({ fetch: app.fetch, port: config.port, hostname: config.trustProxy ? "0.0.0.0" : "127.0.0.1" }, () => {
+  console.log(`Cục Bông Inbound: ${config.appOrigin} (port ${config.port})`);
 });

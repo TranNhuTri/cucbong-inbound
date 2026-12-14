@@ -75,7 +75,7 @@ Confirmed by the user (2026-12-14): the 1688 delivery contact is the **forwardin
 | D1 | Users | Invite-only, up to about 20, one shop. No public sign-up. |
 | D2 | Roles | **manager**: create/disable accounts, set global settings (exchange rate, margin), delete orders, release the snapshot lock. **staff**: import, edit, export, download images. |
 | D3 | Accounts | The manager creates an account and gets a **one-time invite link** (valid 48 hours, D18) the person uses to set a password. Password reset works the same way. No email service needed in M4. |
-| D4 | AI | **Out of M4.** Discussed and built in M2. Nothing in M4 adds or changes AI key handling. |
+| D4 | AI | **Out of M4 (reconfirmed by the user, 2026-12-14).** Discussed and built in M2. M4 neither gates nor extends AI code: from T3 the server **does not expose** the AI routes (`POST /orders/:id/translate`, `POST /settings/test-key`) and `PUT /settings` **does not accept `aiKey`**; `GET /settings` stops returning the AI key hint. The AI code (`ai/`, `translate-service`, the settings AI fields in `packages/core`) stays in the repo, unwired, until M2 decides. T4 hides the AI key and translate parts of the web. |
 | D5 | Database | **Move from SQLite (libsql) to Neon Postgres**, Drizzle `pg-core`. Repositories keep their interfaces; business-rule tests stay unchanged. Postgres driver and test database (in-memory PGlite or a Neon dev branch) are chosen at the start of T2. |
 | D6 | Local mode | **Dropped.** One mode only (signed-in, hosted). Local development uses the same code with a dev database. |
 | D7 | Sign-in | Email + password, `scrypt` hash (Node `crypto`, no new dependency), session cookie (HttpOnly, Secure, SameSite=Lax), sign-in rate limit, idle and absolute session expiry. Sessions stored in Neon as hashes. |
@@ -144,12 +144,14 @@ T1 ─▶ T2 ─▶ T3 ─▶ T4 ─▶ T5 ─▶ T6 ─▶ T7 ─▶ T8
 
 ### T3. Auth and API
 - Sign-in/out, session middleware, role checks, invite and reset links, disable user, per-user extension token (ingest uses it), sign-in rate limit stored in the DB (D16), `Origin` check on writes (D15), invite/reset links per D18, CORS limited to the app origin (no wildcard), security headers, request logging that records ids only.
+- AI is not exposed (D4): no `translate` and no `test-key` route, `PUT /settings` rejects `aiKey`. Tests of those routes are removed or skipped with the user's approval, and come back in M2.
 - Snapshot lock endpoints, concurrency check on edits, image-plan endpoint. Global settings (exchange rate, margin) editable by the manager only.
 - **Done:** API tests (no session = 401; staff on manager route = 403; disabled user = 401; stale version = 409; lock held = 409; cookie write with a wrong or missing `Origin` = 403; rate limit still applies after a server restart; used or expired invite link = rejected; log output contains no email/token/payload).
+- **Status: implemented, waiting for the user's review (2026-12-14).** Decisions (the user accepted the proposals): session 7 days idle / 30 days absolute; 5 wrong sign-ins per email and 20 per IP in 15 minutes; snapshot lock 10 minutes, renewed by the extension; AI routes not exposed (D4); `create-manager` script for the first account; invite links are `<APP_ORIGIN>/invite#<token>`; new env vars `APP_ORIGIN` and `TRUST_PROXY`. `expectedVersion` and `meta` are now required in `packages/core`. Existing tests were updated with the user's approval (config, app, responses, settings, repository list, workbook). **The web app and the extension cannot sign in yet**: T4 and T5 are needed before they work again, so T3, T4 and T5 should be merged together before any deploy. Open for T4: the autosave of the order form sends the loaded `version`; two saves in flight at once can give a false conflict.
 
 ### T4. Web: sign-in, users, pairing
 - Sign-in page, sign-out in the sidebar, manager's users page (create, invite link, disable, reset), "Ghép nối tiện ích" button, "who/when" shown on orders, conflict message, "server is waking up" state. Vietnamese labels.
-- Global settings visible and editable by the manager only; staff see them read-only.
+- Global settings visible and editable by the manager only; staff see them read-only. The AI key field and its test button are hidden (D4).
 - **Done:** user runs the flow on a dev database.
 
 ### T5. Extension: pairing, wake-up handling, image download

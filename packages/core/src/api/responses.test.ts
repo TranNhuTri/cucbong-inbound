@@ -34,6 +34,8 @@ const product = {
   snapshotStatus: "missing",
 };
 
+const meta = { version: 3, importedBy: { userId: "u1", displayName: "Linh" }, updatedBy: null, updatedAt: "2026-12-14T08:00:00Z" };
+
 describe("healthResponseSchema", () => {
   it("accepts ok with a version", () => {
     expect(healthResponseSchema.safeParse({ ok: true, version: "0.1.0" }).success).toBe(true);
@@ -50,7 +52,7 @@ describe("orderListResponseSchema", () => {
   });
 
   it("accepts a list of order summaries", () => {
-    const summary = { orderId: "order-1", paidAt: "2026-12-11T10:00:00Z", lineCount: 9, totalPaidFen: 25370 };
+    const summary = { orderId: "order-1", paidAt: "2026-12-11T10:00:00Z", lineCount: 9, totalPaidFen: 25370, meta };
     expect(orderListResponseSchema.safeParse({ orders: [summary] }).success).toBe(true);
   });
 });
@@ -60,6 +62,7 @@ describe("orderDetailResponseSchema", () => {
     const response = {
       order,
       products: [product],
+      meta,
       warnings: {
         missingFields: ["logistics.billNo"],
         totalMismatch: { expectedFen: 25370, actualFen: 25000 },
@@ -69,31 +72,30 @@ describe("orderDetailResponseSchema", () => {
   });
 
   it("defaults warnings to empty when not given", () => {
-    const result = orderDetailResponseSchema.parse({ order, products: [product] });
+    const result = orderDetailResponseSchema.parse({ order, products: [product], meta });
     expect(result.warnings).toEqual({ missingFields: [], totalMismatch: null });
   });
 });
 
 describe("orderDetailResponseSchema inputs and translations", () => {
   it("defaults inputs to nulls and translations to empty", () => {
-    const result = orderDetailResponseSchema.parse({ order, products: [product] });
+    const result = orderDetailResponseSchema.parse({ order, products: [product], meta });
     expect(result.inputs).toEqual({ exchangeRate: null, warehouseFeeVnd: null, weightGrams: null, notes: null });
     expect(result.translations).toEqual({});
   });
 
   it("rejects an exchangeRate of 0 in inputs", () => {
     const inputs = { exchangeRate: 0, warehouseFeeVnd: null, weightGrams: null, notes: null };
-    expect(orderDetailResponseSchema.safeParse({ order, products: [product], inputs }).success).toBe(false);
+    expect(orderDetailResponseSchema.safeParse({ order, products: [product], meta, inputs }).success).toBe(false);
   });
 });
 
 describe("orderMetaSchema (shared workspace: who and when)", () => {
-  const meta = { version: 3, importedBy: { userId: "u1", displayName: "Linh" }, updatedBy: null, updatedAt: "2026-12-14T08:00:00Z" };
-
-  it("is optional on the order list item and the order detail until the server fills it (T3)", () => {
-    expect(orderDetailResponseSchema.safeParse({ order, products: [product] }).success).toBe(true);
+  it("is required on the order list item and the order detail", () => {
+    expect(orderDetailResponseSchema.safeParse({ order, products: [product] }).success).toBe(false);
     expect(orderDetailResponseSchema.safeParse({ order, products: [product], meta }).success).toBe(true);
     const summary = { orderId: "order-1", paidAt: "2026-12-11T10:00:00Z", lineCount: 9, totalPaidFen: 25370 };
+    expect(orderListResponseSchema.safeParse({ orders: [summary] }).success).toBe(false);
     expect(orderListResponseSchema.safeParse({ orders: [{ ...summary, meta }] }).success).toBe(true);
   });
 

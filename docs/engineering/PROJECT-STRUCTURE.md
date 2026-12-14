@@ -59,8 +59,11 @@ cucbong-inbound/
 │  │  │  ├─ config.ts       # reads .env (port, DATABASE_URL: postgres:// URL or a PGlite folder)
 │  │  │  ├─ index.ts        # starts the server on 127.0.0.1
 │  │  │  ├─ app.ts          # builds the Hono app (no listening), origin guard, serves the web build
-│  │  │  ├─ routes/         # ingest, orders (list, detail, patch, translate, export), settings: wiring only
-│  │  │  ├─ services/       # use cases: ingest, order detail, settings + pairing token, translate
+│  │  │  ├─ routes/         # auth, users, extension-token, ingest, orders (list, detail, patch, export, image-plan), settings, snapshot-lock: wiring only
+│  │  │  ├─ middleware/     # security headers, Origin check, authenticate / requireManager, request log
+│  │  │  ├─ auth/           # scrypt passwords, random tokens and their SHA-256 hashes
+│  │  │  ├─ scripts/        # create-manager (first account)
+│  │  │  ├─ services/       # use cases: ingest, order detail, settings, sign-in and invite links, user rules (translate stays unwired, D4)
 │  │  │  ├─ parsers/1688/   # raw JSON → core models: order-parser, snapshot-parser, product-merge, links, order-totals (ONLY place that knows 1688 formats)
 │  │  │  ├─ db/             # Drizzle schema, database (opens + migrates), repository
 │  │  │  ├─ ai/             # Translator port + Vercel AI SDK adapter; (M2) SEO writer, default prompts
@@ -122,7 +125,7 @@ Each part depends only on `core`. Extension and web never import each other.
 | --- | --- |
 | Root scripts | `pnpm build` (web + extension) then `pnpm start` (one Node process serves API + SPA; *until M4* on `127.0.0.1`, **M4** on Render behind HTTPS) · `pnpm dev` (runs each package's `dev`: server with reload, Vite for the web, WXT for the extension) · `pnpm test` · `pnpm typecheck`. The extension builds to `apps/extension/.output/chrome-mv3`, load unpacked |
 | Local port | One port for API + SPA, e.g. `5688` (assumption, configurable via `.env`) |
-| Extension ↔ server | **M4:** server URL set at build time (`VITE_SERVER_URL`); each user pairs once from the web app and gets a personal extension token (stored hashed, revocable); `host_permissions` limited to 1688, the server origin and `*.alicdn.com`. Web uses a session cookie; writes need a matching `Origin`. *(until M4)* localhost `host_permissions` and one shared pairing token in `settings` |
+| Extension ↔ server | **M4:** server URL set at build time (`VITE_SERVER_URL`); each user pairs once from the web app and gets a personal extension token (stored hashed, revocable); `host_permissions` limited to 1688, the server origin and `*.alicdn.com`. Web uses a session cookie; writes need a matching `Origin`. The server side is done (T3: per-user tokens, `/api/me/extension-token`); the extension still uses the old pairing form until T5 |
 | Config | `.env` in `apps/server` (port, `DATABASE_URL`; template `.env.example`, read by `src/config.ts`; no `DATABASE_URL` means a local PGlite folder `data/pglite`). AI API key stored in the `settings` table, masked in UI, never committed. **M4:** production secrets (Neon connection string, session secret) only in Render env vars; `.env` is for local dev |
 | Naming | Files `kebab-case.ts`; React components `PascalCase.tsx`; model fields in English with common words and units in the name (`orderId`, `unitPriceFen`, `delayMs`, `hasAiKey`); UI labels in Vietnamese |
 | Tests | Co-located `*.test.ts`; parser tests use fixtures in `apps/server/test/fixtures/1688` |

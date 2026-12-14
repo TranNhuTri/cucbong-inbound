@@ -10,6 +10,7 @@ export const apiErrorCodeSchema = z.enum([
   "lock_held",
   "rate_limited",
   "invite_invalid",
+  "email_taken",
   "not_found",
 ]);
 

@@ -14,7 +14,7 @@ async function keepRaw(repo: Repository, request: IngestRequest, externalId: str
   await repo.saveRawPayload({ type: request.type, externalId, rawData, pageUrl: request.pageUrl, receivedAt: request.receivedAt });
 }
 
-async function ingestOrder(repo: Repository, request: IngestRequest): Promise<IngestResponse> {
+async function ingestOrder(repo: Repository, request: IngestRequest, actorId: string | undefined): Promise<IngestResponse> {
   let parsed;
   try {
     parsed = parseOrder(request.rawData);
@@ -24,7 +24,7 @@ async function ingestOrder(repo: Repository, request: IngestRequest): Promise<In
   }
   const { order, unreadableFields } = parsed;
   await keepRaw(repo, request, order.orderId);
-  await repo.saveOrder(order, unreadableFields);
+  await repo.saveOrder(order, unreadableFields, actorId === undefined ? {} : { actorId });
 
   const products = buildProducts(order, []);
   await repo.saveProducts(products);
@@ -59,6 +59,7 @@ async function ingestSnapshot(repo: Repository, request: IngestRequest): Promise
   return { type: "snapshot", productId: parsed.product.productId, missingFields: parsed.unreadableFields };
 }
 
-export function ingest(repo: Repository, request: IngestRequest): Promise<IngestResponse> {
-  return request.type === "order" ? ingestOrder(repo, request) : ingestSnapshot(repo, request);
+// actorId: the person whose extension sent it; recorded as who imported the order.
+export function ingest(repo: Repository, request: IngestRequest, actorId?: string): Promise<IngestResponse> {
+  return request.type === "order" ? ingestOrder(repo, request, actorId) : ingestSnapshot(repo, request);
 }

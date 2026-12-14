@@ -30,13 +30,17 @@ describe("settingsResponseSchema", () => {
 
 describe("updateOrderInputsRequestSchema", () => {
   it("accepts a partial update and null to clear a field", () => {
-    expect(updateOrderInputsRequestSchema.safeParse({ warehouseFeeVnd: 50000 }).success).toBe(true);
-    expect(updateOrderInputsRequestSchema.safeParse({ notes: null }).success).toBe(true);
+    expect(updateOrderInputsRequestSchema.safeParse({ warehouseFeeVnd: 50000, expectedVersion: 1 }).success).toBe(true);
+    expect(updateOrderInputsRequestSchema.safeParse({ notes: null, expectedVersion: 1 }).success).toBe(true);
   });
 
   it("rejects a negative weight and an exchangeRate of 0", () => {
-    expect(updateOrderInputsRequestSchema.safeParse({ weightGrams: -1 }).success).toBe(false);
-    expect(updateOrderInputsRequestSchema.safeParse({ exchangeRate: 0 }).success).toBe(false);
+    expect(updateOrderInputsRequestSchema.safeParse({ weightGrams: -1, expectedVersion: 1 }).success).toBe(false);
+    expect(updateOrderInputsRequestSchema.safeParse({ exchangeRate: 0, expectedVersion: 1 }).success).toBe(false);
+  });
+
+  it("requires expectedVersion so nobody overwrites an edit they have not seen", () => {
+    expect(updateOrderInputsRequestSchema.safeParse({ notes: "x" }).success).toBe(false);
   });
 });
 

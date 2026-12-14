@@ -36,4 +36,11 @@ Applies to humans and Claude. Enforced where possible by `.claude/hooks/guard.mj
 - No scheduled DB backup (decision D13): the exported Excel is the record. Vendor limits and the risk register: `docs/plan/M4-MULTI-USER-DEPLOY.md`.
 - Validate all input with the Zod schemas in `packages/core`.
 
-*(until M4 ships)* the local server still binds to `localhost`, uses one shared pairing token in `settings` and refuses origins other than localhost and the extension (`app.ts`).
+Implemented in T3 (`apps/server/src/middleware/`, `auth/`, `services/auth-service.ts`):
+- Session cookie `cb_session` (HttpOnly, SameSite=Lax, Secure when `APP_ORIGIN` is https): 7 days idle, 30 days absolute. Passwords: scrypt (`auth/password.ts`), at least 10 characters.
+- Sign-in answers the same for an unknown email, a wrong password, no password yet and a disabled account, and still hashes a decoy so timing does not tell them apart. 5 wrong tries per email and 20 per IP in 15 minutes give 429. Counters hold hashes only.
+- The extension token works only on `ingest`, `image-plan` and the snapshot lock; a web session does not work on `ingest`. Every other route is session-only.
+- Invite and reset links are `<APP_ORIGIN>/invite#<token>`: the token after `#` is never sent to the server or logged; the web app posts it in the body of `/api/auth/set-password`.
+- The request log (`request-log.ts`) writes method, route pattern, status, time and user id, never a path with ids, a body, a header or a cookie.
+- The AI routes are not exposed in M4 (D4); `PUT /settings` refuses `aiKey`.
+- `TRUST_PROXY=true` (Render): the client IP is the **last** `X-Forwarded-For` entry. Check this against Render's real header in T7 before relying on the per-IP limit.

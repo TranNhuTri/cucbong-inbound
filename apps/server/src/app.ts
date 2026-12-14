@@ -1,46 +1,63 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
-import { join, relative } from "node:path";
 import { cors } from "hono/cors";
-import { APP_VERSION } from "./config";
+import { join, relative } from "node:path";
+import { APP_VERSION, type ServerConfig } from "./config";
+import type { AccountRepository } from "./db/account-repository";
 import type { Repository } from "./db/repository";
+import type { SignInAttemptRepository } from "./db/sign-in-attempt-repository";
+import type { SnapshotLockRepository } from "./db/snapshot-lock-repository";
 import type { ImageFetcher } from "./images/product-images";
-import type { Translator } from "./ai/translator";
+import { type AuthEnv } from "./middleware/auth";
+import { originGuard } from "./middleware/origin-guard";
+import { requestLog } from "./middleware/request-log";
+import { securityHeaders } from "./middleware/security-headers";
+import { authRoutes } from "./routes/auth";
+import { extensionTokenRoutes } from "./routes/extension-token";
 import { ingestRoutes } from "./routes/ingest";
 import { orderRoutes } from "./routes/orders";
 import { settingsRoutes } from "./routes/settings";
+import { snapshotLockRoutes } from "./routes/snapshot-lock";
+import { userRoutes } from "./routes/users";
 
 export interface AppDeps {
   repo: Repository;
-  pairingToken: string;
-  // Builds a translator from the stored AI key; tests pass a fake one.
-  createTranslator: (apiKey: string) => Translator;
-  // Downloads one product photo; tests pass a fake one.
+  accounts: AccountRepository;
+  lock: SnapshotLockRepository;
+  attempts: SignInAttemptRepository;
+  config: Pick<ServerConfig, "appOrigin" | "trustProxy">;
+  // Downloads one product photo; tests pass a fake one. Goes away when the extension downloads the photos (T6).
   fetchImage: ImageFetcher;
   // Folder with the built web app (apps/web/dist). Left out in tests and when the web app is not built.
   webDir?: string;
+  // Tests set the clock and capture the log.
+  now?: () => Date;
+  log?: (line: string) => void;
 }
 
-// Browser pages of other sites must not talk to this server; the extension and our own pages may.
-function isAllowedOrigin(origin: string): boolean {
-  return /^chrome-extension:\/\//.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
-}
+// What the routes get: the same, with the clock and the log filled in.
+export type AppContext = Required<Omit<AppDeps, "webDir">>;
 
 // Builds the app without listening, so tests can call it directly.
 export function createApp(deps: AppDeps) {
-  const app = new Hono();
+  const context: AppContext = { ...deps, now: deps.now ?? (() => new Date()), log: deps.log ?? console.log };
+  const { appOrigin } = deps.config;
+  const app = new Hono<AuthEnv>();
 
-  app.use("/api/*", cors({ origin: (origin) => (isAllowedOrigin(origin) ? origin : null), allowHeaders: ["Authorization", "Content-Type"] }));
-  app.use("/api/*", async (c, next) => {
-    const origin = c.req.header("origin");
-    if (origin && !isAllowedOrigin(origin)) return c.json({ error: "Origin not allowed" }, 403);
-    await next();
-  });
+  app.use("*", securityHeaders(appOrigin));
+  app.use("/api/*", requestLog(context.log));
+  // The web app is served from our own origin; the extension may call with its bearer token.
+  app.use("/api/*", cors({ origin: (origin) => (origin === appOrigin || origin.startsWith("chrome-extension://") ? origin : null), allowHeaders: ["Authorization", "Content-Type"] }));
+  app.use("/api/*", originGuard(appOrigin));
 
   app.get("/api/health", (c) => c.json({ ok: true, version: APP_VERSION }));
-  app.route("/api", ingestRoutes(deps));
-  app.route("/api", orderRoutes(deps));
-  app.route("/api", settingsRoutes(deps));
+  app.route("/api", authRoutes(context));
+  app.route("/api", userRoutes(context));
+  app.route("/api", extensionTokenRoutes(context));
+  app.route("/api", ingestRoutes(context));
+  app.route("/api", orderRoutes(context));
+  app.route("/api", settingsRoutes(context));
+  app.route("/api", snapshotLockRoutes(context));
 
   if (deps.webDir) {
     // serveStatic wants a path relative to the working folder.
