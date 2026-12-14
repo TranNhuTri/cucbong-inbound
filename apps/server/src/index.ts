@@ -10,7 +10,7 @@ import { createRepository } from "./db/repository";
 import { ensurePairingToken } from "./services/settings-service";
 
 const config = loadConfig();
-const repo = createRepository(await openDatabase(config.dbPath));
+const repo = createRepository(await openDatabase(config.databaseUrl));
 const pairingToken = await ensurePairingToken(repo);
 
 const webDir = fileURLToPath(new URL("../../web/dist", import.meta.url));

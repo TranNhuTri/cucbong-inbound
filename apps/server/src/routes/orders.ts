@@ -76,7 +76,10 @@ export function orderRoutes({ repo, createTranslator, fetchImage }: AppDeps) {
       const body = updateOrderInputsRequestSchema.safeParse(await c.req.json().catch(() => null));
       if (!body.success) return c.json({ error: "Invalid request", details: body.error.issues }, 400);
       const orderId = c.req.param("id");
-      if (!(await repo.updateOrderInputs(orderId, body.data))) return c.json({ error: "Order not found" }, 404);
+      const { expectedVersion, ...inputs } = body.data;
+      const result = await repo.updateOrderInputs(orderId, inputs, expectedVersion === undefined ? {} : { expectedVersion });
+      if (result.status === "not_found") return c.json({ error: "Order not found" }, 404);
+      if (result.status === "version_conflict") return c.json({ error: "version_conflict", message: "Đơn hàng vừa được người khác sửa, hãy tải lại." }, 409);
       return c.json(await getOrderDetail(repo, orderId));
     });
 }

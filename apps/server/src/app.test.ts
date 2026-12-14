@@ -109,6 +109,20 @@ describe("orders and settings", () => {
     expect(bad.status).toBe(400);
   });
 
+  it("PATCH with a stale expectedVersion answers 409 version_conflict and saves nothing", async () => {
+    await post("order", loadOrderBody());
+    const patch = (body: unknown) =>
+      app.request("/api/orders/1000000000000000003", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+    expect((await patch({ notes: "first", expectedVersion: 1 })).status).toBe(200);
+    const stale = await patch({ notes: "second", expectedVersion: 1 });
+
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ error: "version_conflict" });
+    const detail = orderDetailResponseSchema.parse(await (await app.request("/api/orders/1000000000000000003")).json());
+    expect(detail.inputs.notes).toBe("first");
+  });
+
   it("never returns the full AI key", async () => {
     const put = await app.request("/api/settings", {
       method: "PUT",
