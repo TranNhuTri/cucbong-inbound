@@ -1,4 +1,11 @@
 prefix_rule(
+    pattern = ["git", ["checkout", "pull"]],
+    decision = "allow",
+    match = ["git checkout main", "git checkout -b chore/example", "git pull --ff-only origin main"],
+    not_match = ["git commit", "git push"],
+)
+
+prefix_rule(
     pattern = ["git", ["commit", "push", "reset", "rebase", "merge", "restore"]],
     decision = "prompt",
     justification = "Confirm changes to Git history, remote branches or existing work.",
