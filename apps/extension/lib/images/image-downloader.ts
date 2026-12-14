@@ -1,9 +1,11 @@
+import type { RequestResult } from "../messages";
+import type { ImageTarget } from "./image-target";
 import { fetchImagePlan } from "../server/image-plan-client";
 import { IMAGE_CONFIG } from "./image-config";
 import { buildZip, imageExtension, toZipDataUrl, zipFileName, type ZipFile } from "./image-files";
 import { isImageJobRunning, loadImageJob, saveImageJob } from "./image-job";
 
-type Scope = "product" | "order";
+let starting = false;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const pause = () => sleep(IMAGE_CONFIG.delayMinMs + Math.random() * (IMAGE_CONFIG.delayMaxMs - IMAGE_CONFIG.delayMinMs));
@@ -29,20 +31,31 @@ async function fetchImage(url: string): Promise<Fetched> {
  * Sequential with a short random pause, and it stops on the first sign of a block (SECURITY.md).
  * Progress goes to storage; the caller does not wait for it.
  */
-export async function downloadImages(entryId: string, scope: Scope): Promise<{ ok: true } | { ok: false; message: string }> {
+export async function downloadImages(target: ImageTarget): Promise<RequestResult> {
+  // Both the page and the popup can start a job before the first storage write completes.
+  if (starting) return { ok: false, message: "Đang chuẩn bị tải ảnh." };
+  starting = true;
+  try {
+    return await startDownload(target);
+  } finally {
+    starting = false;
+  }
+}
+
+async function startDownload(target: ImageTarget): Promise<RequestResult> {
   if (isImageJobRunning(await loadImageJob(), Date.now())) return { ok: false, message: "Đang tải ảnh khác, hãy đợi xong." };
 
   await saveImageJob({ run: "running", message: "Đang lấy danh sách ảnh...", done: 0, total: 0, failed: [] });
-  const planned = await fetchImagePlan(entryId, scope);
+  const planned = await fetchImagePlan(target);
   if (!planned.ok) {
     await saveImageJob({ run: "error", message: planned.message, done: 0, total: 0, failed: [] });
     return { ok: false, message: planned.message };
   }
-  void run(planned.plan.orderId, scope, planned.plan.folders);
+  void run(planned.plan.orderId, target.scope, planned.plan.folders);
   return { ok: true };
 }
 
-async function run(orderId: string, scope: Scope, folders: { folder: string; imageUrls: string[] }[]): Promise<void> {
+async function run(orderId: string, scope: ImageTarget["scope"], folders: { folder: string; imageUrls: string[] }[]): Promise<void> {
   const total = folders.reduce((sum, folder) => sum + folder.imageUrls.length, 0);
   const files: ZipFile[] = [];
   const failed: string[] = [];

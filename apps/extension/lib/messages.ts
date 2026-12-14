@@ -1,3 +1,4 @@
+import type { ImageTarget } from "./images/image-target";
 // P0/T2: shapes shared between the page hook, the content script and the popup.
 // Spike-only; real types will live in packages/core (Zod) from M1.
 import type { SnapshotTarget } from "./snapshot/snapshot-targets";
@@ -40,8 +41,8 @@ export type BackgroundRequest =
   | { type: "captcha-detected" }
   /** From any tab on load: is this the tab the loop is waiting on? */
   | { type: "job-tab-check" }
-  /** From a snapshot page: download the product's (or the whole order's) images into one zip. */
-  | { type: "images-download"; entryId: string; scope: "product" | "order" };
+  /** From the page panel or extension popup: download the product's (or the whole order's) images into one zip. */
+  | { type: "images-download"; target: ImageTarget };
 
 /** The answer to a request that can be refused (lock taken, wrong token, already busy). */
 export type RequestResult = { ok: true } | { ok: false; message: string };

@@ -183,7 +183,9 @@ T1 ─▶ T2 ─▶ T3 ─▶ T4 ─▶ T5 ─▶ T6 ─▶ T7 ─▶ T8
 - Delete `image-fetcher.ts`, `zip.ts`, the `images.zip` route and the web button that used it; keep `planImageFolders` tests.
 - **Ready for review (2026-12-14).** Removed server downloads, ZIP creation and both web download buttons. The snapshot links and both image plan APIs remain. Unknown API GET requests return 404 even when serving the SPA.
 - **Checks:** Both new regression tests failed before removal. After removal, typecheck and all 390 tests across 50 files passed, including folder planning. Lint passed after configuring Node/CommonJS for Codex hooks only.
-- **Next:** Review T6, then T7. Hosted end-to-end checks remain in T8.
+- **Follow-up (2026-12-14):** The 1688 order detail panel and toolbar popup now offer whole-order downloads via the existing order ID endpoint. Product snapshots offer both scopes in both places. The worker serializes starts. No new permissions.
+- **Verification:** 399 tests passed, including 9 new page/action tests. Typecheck and lint passed. After refining popup URL detection, reran the 24 extension tests, extension typecheck and lint. Localhost build, manifest and simulated button/progress checks passed.
+- **Manual check (2026-12-14):** The user confirmed the order panel and toolbar download actions work. Next: review and merge T6 with the extension changes before T7.
 
 ### T7. Deploy and vendor checks
 - `render.yaml` (or documented manual setup): build, start command, health check path; region per D12; secrets only in Render env vars; Neon connection string with `sslmode=require`; Render workspace limited to the owner.

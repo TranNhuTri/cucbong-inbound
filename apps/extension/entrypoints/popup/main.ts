@@ -1,5 +1,5 @@
 import { isOrderUrl } from "../../lib/capture/capture-filter";
-import { IDLE_JOB, loadImageJob, onImageJobChange, type ImageJob } from "../../lib/images/image-job";
+import { setupImageControls } from "../../lib/images/image-controls";
 import type { BackgroundRequest, EntriesResponse, PopupRequest, RequestResult } from "../../lib/messages";
 import { isBusy, progress, type QueueState } from "../../lib/snapshot/snapshot-queue";
 import { loadState, onSnapshotChange } from "../../lib/snapshot/snapshot-storage";
@@ -12,16 +12,6 @@ import { countUnsent, onUnsentChange, retryUnsent } from "../../lib/server/unsen
 const statusEl = document.getElementById("status")!;
 let current: EntriesResponse | null = null;
 
-async function send<T>(req: PopupRequest): Promise<T | null> {
-  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id == null) return null;
-  try {
-    return (await browser.tabs.sendMessage(tab.id, req)) as T;
-  } catch {
-    return null; // not a 1688 page, or content script not loaded yet (reload the page)
-  }
-}
-
 function render() {
   if (!current) statusEl.textContent = "Không kết nối được trang. Mở trang 1688 rồi tải lại trang.";
   else if (current.entries.some((e) => isOrderUrl(e.url))) statusEl.textContent = "Đã bắt được dữ liệu đơn hàng.";
@@ -29,7 +19,12 @@ function render() {
 }
 
 async function refresh() {
-  current = await send<EntriesResponse>({ type: "get-entries" });
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  // Image actions only need the URL, even before the order capture script responds.
+  showImageActions(tab?.url ?? "");
+  current = tab?.id == null ? null : await browser.tabs.sendMessage(tab.id, { type: "get-entries" } satisfies PopupRequest)
+    .catch(() => null) as EntriesResponse | null;
+  if (!tab?.url) showImageActions(current?.pageUrl ?? "");
   render();
 }
 
@@ -157,16 +152,7 @@ async function renderServerState() {
 }
 onServerStateChange(renderServerState);
 
-// ---- image download (started from the snapshot page; shown here too) ----
-const imageStatusEl = document.getElementById("image-status")!;
-function renderImageJob(job: ImageJob) {
-  imageStatusEl.hidden = job.run === "idle";
-  imageStatusEl.textContent = job.message;
-  imageStatusEl.classList.toggle("alert", job.run === "error");
-}
-onImageJobChange(renderImageJob);
-void loadImageJob().then(renderImageJob);
-renderImageJob(IDLE_JOB);
+const showImageActions = setupImageControls(document.getElementById("image-actions")!, document.getElementById("image-status")!);
 
 async function renderUnsent() {
   const count = await countUnsent();
