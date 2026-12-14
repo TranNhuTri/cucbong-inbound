@@ -17,21 +17,22 @@
       button:hover:not(:disabled) { background: var(--brand-soft); }
       button#server-save, button#snap-start { background: var(--brand); border-color: var(--brand); }
       button#server-save:hover, button#snap-start:hover { background: var(--brand-strong); }
+      .status-bar { align-items: center; justify-content: space-between; }
+      button.link { border: none; background: none; padding: 0; text-decoration: underline; color: var(--ink-soft); }
       #status { color: var(--ink-soft); margin-bottom: 8px; }
       #snapshot-status, #server-status { margin-bottom: 8px; }
       #server-status.bad { color: var(--danger); }
       #snapshot-status.alert { color: var(--danger); font-weight: 600; }
-      #list { max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-      .row { display: flex; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-      .row .url { flex: 1; word-break: break-all; }
-      .row .size { white-space: nowrap; color: var(--ink-soft); }
     </style>
   </head>
   <body>
     <header><img src="/icon/48.png" alt="" /><h1>Cục Bông Inbound</h1></header>
     <h2>Máy chủ</h2>
-    <div id="server-status"></div>
-    <div class="bar">
+    <div class="bar status-bar">
+      <span id="server-status"></span>
+      <button id="server-edit" class="link" hidden>Sửa kết nối</button>
+    </div>
+    <div id="server-form" class="bar" hidden>
       <input id="server-url" placeholder="http://localhost:5688" size="22" />
       <input id="server-token" placeholder="Mã ghép nối (xem ở trang Cài đặt)" size="30" type="password" />
       <button id="server-save">Lưu</button>
@@ -41,24 +42,14 @@
       <button id="unsent-retry">Gửi lại</button>
     </div>
     <h2>Đơn hàng</h2>
-    <div class="bar">
-      <button id="refresh">Làm mới</button>
-      <button id="download">Tải tất cả (JSON)</button>
-      <button id="clear">Xoá</button>
-    </div>
     <div id="status"></div>
-    <div id="list"></div>
-    <h2>Snapshot sản phẩm</h2>
     <div id="snapshot-status"></div>
     <div class="bar">
-      <button id="snap-start">Gửi đơn này lên máy chủ và lấy snapshot</button>
+      <button id="snap-start">Nhập đơn</button>
       <button id="snap-resume" hidden>Tiếp tục</button>
       <button id="snap-skip" hidden>Bỏ qua mục này</button>
       <button id="snap-stop" hidden>Dừng</button>
-    </div>
-    <div class="bar">
-      <button id="snap-download">Tải snapshot (JSON)</button>
-      <button id="snap-clear">Xoá snapshot đã lưu</button>
+      <button id="refresh">Làm mới</button>
     </div>
     <script type="module" src="./main.ts"></script>
   </body>
