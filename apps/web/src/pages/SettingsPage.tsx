@@ -1,29 +1,125 @@
+import type { SnapshotLock } from "@cucbong/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Copy, Link, LockOpen, Save, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Eye, EyeOff, KeyRound, Save } from "lucide-react";
 import { api } from "../api/client";
+import { useAuth } from "../auth/AuthGate";
 import { Button } from "../components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "../components/ui/card";
 import { Field, Input } from "../components/ui/input";
+import { formatDate } from "../format";
 import { strings } from "../strings";
 
 const text = strings.settings;
 
-function PairingToken() {
-  const [visible, setVisible] = useState(false);
-  const token = useQuery({ queryKey: ["pairing-token"], queryFn: api.getPairingToken, enabled: visible });
+// The extension listens for this message on the web page (T5). It goes only to this page's own origin.
+export const PAIR_MESSAGE_TYPE = "cucbong:pair";
+
+function ExtensionPairing() {
+  const queryClient = useQueryClient();
+  const info = useQuery({ queryKey: ["extension-token"], queryFn: api.getExtensionToken });
+  const [shown, setShown] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const create = useMutation({
+    mutationFn: api.createExtensionToken,
+    onSuccess: (created) => {
+      setShown(created.token);
+      setCopied(false);
+      window.postMessage({ type: PAIR_MESSAGE_TYPE, token: created.token, serverUrl: window.location.origin }, window.location.origin);
+      void queryClient.invalidateQueries({ queryKey: ["extension-token"] });
+    },
+  });
+  const revoke = useMutation({
+    mutationFn: api.revokeExtensionToken,
+    onSuccess: () => {
+      setShown(null);
+      void queryClient.invalidateQueries({ queryKey: ["extension-token"] });
+    },
+  });
+  const current = info.data;
+  const paired = current !== null && current !== undefined;
+
+  async function copy(token: string) {
+    await navigator.clipboard.writeText(token);
+    setCopied(true);
+  }
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{text.pairingTitle}</CardTitle>
+        <CardTitle>{text.pairing.title}</CardTitle>
       </CardHeader>
       <CardBody className="flex flex-col items-start gap-3">
-        <p className="text-ink-soft">{text.pairingHelp}</p>
-        <Button onClick={() => setVisible((value) => !value)}>
-          {visible ? <EyeOff /> : <Eye />}
-          {visible ? text.hide : text.show}
-        </Button>
-        {visible && token.data && <code className="block w-full break-all rounded-lg bg-brand-soft p-3">{token.data}</code>}
+        {info.isPending ? (
+          <p>{strings.loading}</p>
+        ) : info.isError ? (
+          <p className="text-danger">{strings.error(info.error.message)}</p>
+        ) : (
+          <p className="text-ink-soft">{paired ? text.pairing.current(current.hint, formatDate(current.createdAt), current.lastUsedAt ? formatDate(current.lastUsedAt) : null) : text.pairing.none}</p>
+        )}
+        {shown && (
+          <div className="flex w-full flex-col items-start gap-2">
+            <p className="text-sm text-danger">{text.pairing.shownOnce}</p>
+            <code className="block w-full break-all rounded-lg bg-brand-soft p-3">{shown}</code>
+            <Button onClick={() => void copy(shown)}>
+              {copied ? <Check /> : <Copy />}
+              {copied ? text.pairing.copied : text.pairing.copy}
+            </Button>
+          </div>
+        )}
+        {paired && <p className="text-xs text-ink-soft">{text.pairing.warnReplace}</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" disabled={create.isPending || info.isPending} onClick={() => create.mutate()}>
+            <Link />
+            {paired ? text.pairing.recreate : text.pairing.create}
+          </Button>
+          {paired && (
+            <Button variant="danger" disabled={revoke.isPending} onClick={() => window.confirm(text.pairing.confirmRevoke) && revoke.mutate()}>
+              <Trash2 />
+              {text.pairing.revoke}
+            </Button>
+          )}
+        </div>
+        {(create.isError || revoke.isError) && <p className="text-sm text-danger">{strings.error((create.error ?? revoke.error)?.message ?? "")}</p>}
+      </CardBody>
+    </Card>
+  );
+}
+
+function heldMessage(lock: Extract<SnapshotLock, { held: true }>): string {
+  return text.lock.heldBy(lock.owner.displayName, formatDate(lock.expiresAt));
+}
+
+// Manager only: frees the lock when its owner closed the browser and does not want to wait for it to expire.
+function SnapshotLockCard() {
+  const queryClient = useQueryClient();
+  const lock = useQuery({ queryKey: ["snapshot-lock"], queryFn: api.getSnapshotLock });
+  const force = useMutation({
+    mutationFn: api.forceReleaseSnapshotLock,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["snapshot-lock"] }),
+  });
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{text.lock.title}</CardTitle>
+      </CardHeader>
+      <CardBody className="flex flex-col items-start gap-3">
+        {lock.isPending ? (
+          <p>{strings.loading}</p>
+        ) : lock.isError ? (
+          <p className="text-danger">{strings.error(lock.error.message)}</p>
+        ) : lock.data.held ? (
+          <>
+            <p>{heldMessage(lock.data)}</p>
+            <Button variant="danger" disabled={force.isPending} onClick={() => window.confirm(text.lock.confirmForce) && force.mutate()}>
+              <LockOpen />
+              {text.lock.force}
+            </Button>
+          </>
+        ) : (
+          <p className="text-ink-soft">{text.lock.free}</p>
+        )}
+        {force.isError && <p className="text-sm text-danger">{strings.error(force.error.message)}</p>}
       </CardBody>
     </Card>
   );
@@ -35,6 +131,8 @@ const percentToFraction = (percent: number): number => Number((percent / 100).to
 
 export function SettingsPage() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const isManager = user.role === "manager";
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.getSettings });
   const [saved, setSaved] = useState(false);
   const save = useMutation({
@@ -44,22 +142,12 @@ export function SettingsPage() {
       setSaved(true);
     },
   });
-  const testKey = useMutation({ mutationFn: api.testAiKey });
-
-  if (settings.isPending) return <p>{strings.loading}</p>;
-  if (settings.isError) return <p className="text-danger">{strings.error(settings.error.message)}</p>;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const aiKey = String(form.get("aiKey") ?? "").trim();
     setSaved(false);
-    save.mutate({
-      ...(aiKey ? { aiKey } : {}),
-      exchangeRate: Number(form.get("exchangeRate")),
-      profitMargin: percentToFraction(Number(form.get("profitMargin"))),
-    });
-    event.currentTarget.reset();
+    save.mutate({ exchangeRate: Number(form.get("exchangeRate")), profitMargin: percentToFraction(Number(form.get("profitMargin"))) });
   }
 
   const current = settings.data;
@@ -71,37 +159,36 @@ export function SettingsPage() {
           <CardTitle>{text.generalTitle}</CardTitle>
         </CardHeader>
         <CardBody>
-          <form onSubmit={onSubmit} className="grid max-w-2xl gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <Field label={text.aiKey}>
-                <Input name="aiKey" type="password" autoComplete="off" placeholder={text.aiKeyPlaceholder} />
+          {settings.isPending ? (
+            <p>{strings.loading}</p>
+          ) : settings.isError ? (
+            <p className="text-danger">{strings.error(settings.error.message)}</p>
+          ) : (
+            <form onSubmit={onSubmit} className="grid max-w-2xl gap-4 sm:grid-cols-2">
+              <Field label={text.exchangeRate}>
+                <Input name="exchangeRate" type="number" step="any" min="0" defaultValue={current?.exchangeRate} disabled={!isManager} />
               </Field>
-              <p className="text-xs text-ink-soft">{current.hasAiKey && current.aiKeyHint ? text.aiKeyCurrent(current.aiKeyHint) : text.aiKeyNone}</p>
-            </div>
-            <Field label={text.exchangeRate}>
-              <Input name="exchangeRate" type="number" step="any" min="0" defaultValue={current.exchangeRate} />
-            </Field>
-            <Field label={text.profitMargin}>
-              <Input name="profitMargin" type="number" step="any" min="0" defaultValue={fractionToPercent(current.profitMargin)} />
-            </Field>
-            <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-              <Button type="submit" variant="primary" disabled={save.isPending}>
-                <Save />
-                {text.save}
-              </Button>
-              <Button type="button" onClick={() => testKey.mutate()} disabled={!current.hasAiKey || testKey.isPending}>
-                <KeyRound />
-                {text.testKey}
-              </Button>
-              {saved && <span className="text-success">{text.saved}</span>}
-              {testKey.isSuccess && <span className="text-success">{text.testOk}</span>}
-              {save.isError && <span className="text-danger">{strings.error(save.error.message)}</span>}
-              {testKey.isError && <span className="text-danger">{strings.error(testKey.error.message)}</span>}
-            </div>
-          </form>
+              <Field label={text.profitMargin}>
+                <Input name="profitMargin" type="number" step="any" min="0" defaultValue={current ? fractionToPercent(current.profitMargin) : undefined} disabled={!isManager} />
+              </Field>
+              {isManager ? (
+                <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+                  <Button type="submit" variant="primary" disabled={save.isPending}>
+                    <Save />
+                    {text.save}
+                  </Button>
+                  {saved && !save.isPending && <span className="text-sm text-ink-soft">{text.saved}</span>}
+                  {save.isError && <span className="text-sm text-danger">{strings.error(save.error.message)}</span>}
+                </div>
+              ) : (
+                <p className="text-sm text-ink-soft sm:col-span-2">{text.managerOnly}</p>
+              )}
+            </form>
+          )}
         </CardBody>
       </Card>
-      <PairingToken />
+      <ExtensionPairing />
+      {isManager && <SnapshotLockCard />}
     </div>
   );
 }

@@ -1,14 +1,16 @@
 import type { OrderDetailResponse, OrderPriceItem } from "@cucbong/core";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type MutableRefObject } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { ArrowLeft, Download, FileSpreadsheet, TriangleAlert } from "lucide-react";
 import { api } from "../api/client";
+import { hasCode } from "../api/errors";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "../components/ui/card";
 import { Field, Input } from "../components/ui/input";
 import { Table, Td, Th, Tr } from "../components/ui/table";
-import { formatYuan } from "../format";
+import { formatDate, formatYuan } from "../format";
+import { createSaveQueue, type Inputs } from "../orders/save-queue";
 import { strings } from "../strings";
 
 const text = strings.detail;
@@ -60,19 +62,30 @@ function PriceSummary({ items }: { items: OrderPriceItem[] }) {
 }
 
 // Saves by itself shortly after the last keystroke. The page keeps `flushRef` pointing at a function
-// that saves right away, so the export always uses what is typed.
-function InputsForm({ detail, flushRef }: { detail: OrderDetailResponse; flushRef: MutableRefObject<() => Promise<void>> }) {
+// that saves right away, so the export always uses what is typed. Saves go through a queue: one at a
+// time, each with the version the last save returned.
+function InputsForm({ detail, flushRef, onConflict }: { detail: OrderDetailResponse; flushRef: MutableRefObject<() => Promise<void>>; onConflict: () => void }) {
   const queryClient = useQueryClient();
   const formRef = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [saved, setSaved] = useState(false);
-  const save = useMutation({
-    mutationFn: (inputs: Parameters<typeof api.updateOrder>[1]) => api.updateOrder(detail.order.orderId, inputs, detail.meta.version),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(["order", detail.order.orderId], updated);
-      setSaved(true);
-    },
-  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const orderId = detail.order.orderId;
+  const [queue] = useState(() =>
+    createSaveQueue({
+      version: detail.meta.version,
+      save: (inputs, expectedVersion) => api.updateOrder(orderId, inputs, expectedVersion),
+      onSaved: (updated) => {
+        queryClient.setQueryData(["order", orderId], updated);
+        setError(null);
+        setSaved(true);
+      },
+      onError: (failure) => setError(failure instanceof Error ? failure.message : String(failure)),
+      isConflict: (failure) => hasCode(failure, "version_conflict"),
+      onConflict,
+    }),
+  );
 
   // Empty box clears the field (null); a number sets it.
   const number = (form: FormData, name: string): number | null => {
@@ -80,7 +93,7 @@ function InputsForm({ detail, flushRef }: { detail: OrderDetailResponse; flushRe
     return value === "" ? null : Number(value);
   };
 
-  function readInputs(): Parameters<typeof api.updateOrder>[1] {
+  function readInputs(): Inputs {
     const form = new FormData(formRef.current!);
     return {
       exchangeRate: number(form, "exchangeRate"),
@@ -90,15 +103,26 @@ function InputsForm({ detail, flushRef }: { detail: OrderDetailResponse; flushRe
     };
   }
 
-  flushRef.current = async () => {
+  async function saveNow() {
     clearTimeout(timer.current);
-    if (formRef.current) await save.mutateAsync(readInputs());
-  };
+    if (!formRef.current) return;
+    setSaving(true);
+    try {
+      await queue.submit(readInputs());
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  useEffect(() => {
+    flushRef.current = saveNow;
+    return () => clearTimeout(timer.current);
+  });
 
   function onChange() {
     setSaved(false);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => save.mutate(readInputs()), AUTOSAVE_DELAY_MS);
+    timer.current = setTimeout(() => void saveNow().catch(() => {}), AUTOSAVE_DELAY_MS);
   }
 
   const { inputs } = detail;
@@ -117,9 +141,9 @@ function InputsForm({ detail, flushRef }: { detail: OrderDetailResponse; flushRe
         <Input name="notes" defaultValue={inputs.notes ?? ""} />
       </Field>
       <p className="text-xs text-ink-soft sm:col-span-2 lg:col-span-4">
-        {save.isPending && text.saving}
-        {saved && !save.isPending && text.saved}
-        {save.isError && <span className="text-danger">{strings.error(save.error.message)}</span>}
+        {saving && text.saving}
+        {saved && !saving && text.saved}
+        {error && <span className="text-danger">{strings.error(error)}</span>}
       </p>
     </form>
   );
@@ -183,6 +207,17 @@ export function OrderDetailPage({ orderId, onBack }: { orderId: string; onBack: 
   const order = useQuery({ queryKey: ["order", orderId], queryFn: () => api.getOrder(orderId) });
   const flushInputs = useRef<() => Promise<void>>(async () => {});
   const [exporting, setExporting] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  // A new key rebuilds the form (and its save queue) from the freshly loaded order.
+  const [formKey, setFormKey] = useState(0);
+
+  async function reload() {
+    const fresh = await order.refetch();
+    if (fresh.isSuccess) {
+      setConflict(false);
+      setFormKey((key) => key + 1);
+    }
+  }
 
   // Save what is typed first, so the file uses it; then let the browser download.
   async function onExport() {
@@ -198,7 +233,7 @@ export function OrderDetailPage({ orderId, onBack }: { orderId: string; onBack: 
   }
 
   if (order.isPending) return <p>{strings.loading}</p>;
-  if (order.isError) return <p className="text-danger">{order.error.message === "Order not found" ? text.notFound : strings.error(order.error.message)}</p>;
+  if (order.isError) return <p className="text-danger">{hasCode(order.error, "not_found") ? text.notFound : strings.error(order.error.message)}</p>;
 
   const detail = order.data;
   return (
@@ -215,11 +250,24 @@ export function OrderDetailPage({ orderId, onBack }: { orderId: string; onBack: 
           {text.exportExcel}
         </Button>
       </div>
+      <p className="text-sm text-ink-soft">
+        {strings.meta.importedBy(detail.meta.importedBy?.displayName ?? strings.meta.unknownPerson)}
+        {detail.meta.updatedBy && ` · ${strings.meta.updatedBy(detail.meta.updatedBy.displayName, formatDate(detail.meta.updatedAt))}`}
+      </p>
+      {conflict && (
+        <p className="flex flex-wrap items-center gap-3 rounded-lg bg-danger-soft px-4 py-2.5 font-medium text-danger">
+          <TriangleAlert className="size-4 shrink-0" />
+          {strings.conflict.message}
+          <Button size="sm" onClick={() => void reload()} disabled={order.isFetching}>
+            {strings.conflict.reload}
+          </Button>
+        </p>
+      )}
       <Warnings detail={detail} />
       <PriceSummary items={detail.priceSummary} />
       <Card>
         <CardBody>
-          <InputsForm detail={detail} flushRef={flushInputs} />
+          <InputsForm key={formKey} detail={detail} flushRef={flushInputs} onConflict={() => setConflict(true)} />
         </CardBody>
       </Card>
       <Card>

@@ -76,7 +76,9 @@ cucbong-inbound/
 │  │        └─ raw/         # real captures, gitignored, never read by Claude
 │  └─ web/                  # React + Vite SPA
 │     └─ src/
-│        ├─ pages/          # Orders, OrderDetail, Settings; SeoReview in M2
+│        ├─ pages/          # Orders, OrderDetail, Users, Settings; SeoReview in M2
+│        ├─ auth/           # AuthGate (session, 401 handling), SignInPage, InvitePage (token after #)
+│        ├─ orders/         # save-queue: one autosave at a time, with the latest version
 │        ├─ api/            # client.ts: server client, answers checked with core schemas
 │        ├─ strings.ts      # all Vietnamese UI text
 │        └─ main.tsx, App.tsx, format.ts, styles.css
