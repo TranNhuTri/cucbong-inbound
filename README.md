@@ -19,7 +19,7 @@ Optional server settings: copy `apps/server/.env.example` to `apps/server/.env` 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `PORT` | `5688` | Server port |
-| `DB_PATH` | `data/app.db` | SQLite file |
+| `DATABASE_URL` | `data/pglite` | A `postgres://` URL (Neon), or a folder for the local PGlite database |
 
 Never commit `.env` files or raw captures (see [docs/engineering/SECURITY.md](docs/engineering/SECURITY.md)).
 
@@ -42,7 +42,7 @@ pnpm dev
 
 This runs the server, the web app and the extension dev build in parallel:
 
-- Server (Hono + SQLite): http://localhost:5688
+- Server (Hono + Postgres): http://localhost:5688
 - Web app (Vite, forwards `/api` to the server): the URL Vite prints, usually http://localhost:5173
 
 You can also run one part: `pnpm --filter @cucbong/server dev`, `pnpm --filter @cucbong/web dev`, `pnpm --filter @cucbong/extension dev`.
@@ -76,7 +76,7 @@ The snapshot loop opens product snapshot tabs one at a time with a delay and sto
 ## Layout
 
 ```
-apps/server     Hono API, SQLite, 1688 parsers, translation, Excel
+apps/server     Hono API, Postgres (PGlite locally, Neon hosted), 1688 parsers, translation, Excel
 apps/web        React UI (Vietnamese labels)
 apps/extension  Chrome extension (WXT), captures raw 1688 JSON
 packages/core   Shared Zod schemas and types

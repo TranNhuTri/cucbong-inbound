@@ -3,11 +3,11 @@ import { loadConfig } from "./config";
 
 describe("loadConfig", () => {
   it("uses defaults when nothing is set", () => {
-    expect(loadConfig({})).toEqual({ port: 5688, dbPath: "data/app.db" });
+    expect(loadConfig({})).toEqual({ port: 5688, databaseUrl: "data/pglite" });
   });
 
-  it("reads PORT and DB_PATH from the environment", () => {
-    expect(loadConfig({ PORT: "6000", DB_PATH: "tmp/test.db" })).toEqual({ port: 6000, dbPath: "tmp/test.db" });
+  it("reads PORT and DATABASE_URL from the environment", () => {
+    expect(loadConfig({ PORT: "6000", DATABASE_URL: "postgres://localhost/test" })).toEqual({ port: 6000, databaseUrl: "postgres://localhost/test" });
   });
 
   it("rejects an invalid port", () => {

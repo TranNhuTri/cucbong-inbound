@@ -4,11 +4,14 @@ import { parseOrder } from "../parsers/1688/order-parser";
 import { checkOrderTotals } from "../parsers/1688/order-totals";
 import { buildProducts } from "../parsers/1688/product-merge";
 import { ParseError } from "../parsers/1688/parse-error";
+import { redactOrderPayload } from "../parsers/1688/redact-order-payload";
 import { parseSnapshot } from "../parsers/1688/snapshot-parser";
 
 // The raw payload is stored first, so a parser fix can re-read it later without reopening 1688.
+// Orders lose their contact fields before they are stored; snapshots carry no buyer data.
 async function keepRaw(repo: Repository, request: IngestRequest, externalId: string): Promise<void> {
-  await repo.saveRawPayload({ type: request.type, externalId, rawData: request.rawData, pageUrl: request.pageUrl, receivedAt: request.receivedAt });
+  const rawData = request.type === "order" ? redactOrderPayload(request.rawData) : request.rawData;
+  await repo.saveRawPayload({ type: request.type, externalId, rawData, pageUrl: request.pageUrl, receivedAt: request.receivedAt });
 }
 
 async function ingestOrder(repo: Repository, request: IngestRequest): Promise<IngestResponse> {

@@ -1,7 +1,7 @@
-import type { Order, OrderInputs, Product } from "@cucbong/core";
+import type { Order, OrderInputs, OrderMeta, Product } from "@cucbong/core";
 import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { Database } from "./database";
-import { orderLines, orders, products, rawPayloads, settings } from "./schema";
+import { orderLines, orders, products, rawPayloads, settings, users } from "./schema";
 
 interface LineTranslation {
   lineId: string;
@@ -15,6 +15,7 @@ interface StoredOrder {
   unreadableFields: string[];
   inputs: OrderInputs;
   translations: Record<string, { nameVi: string | null; variantVi: string | null }>;
+  meta: OrderMeta;
 }
 
 export interface OrderSummary {
@@ -23,6 +24,17 @@ export interface OrderSummary {
   lineCount: number;
   totalPaidFen: number;
 }
+
+// Who acts and when; both optional so the same call works for tests and for imports without a signed-in user.
+interface WriteOptions {
+  actorId?: string;
+  now?: Date;
+}
+
+export type UpdateInputsResult =
+  | { status: "ok"; version: number }
+  | { status: "not_found" }
+  | { status: "version_conflict"; currentVersion: number };
 
 interface RawPayloadInput {
   type: "order" | "snapshot";
@@ -62,6 +74,16 @@ function toProductRow(product: Product): typeof products.$inferInsert {
 
 // Routes and services use this and never touch Drizzle directly.
 export function createRepository(db: Database) {
+  async function userRef(id: string | null): Promise<OrderMeta["importedBy"]> {
+    if (!id) return null;
+    const row = await db.query.users.findFirst({ where: eq(users.id, id) });
+    return row ? { userId: row.id, displayName: row.displayName } : null;
+  }
+
+  async function readMeta(row: typeof orders.$inferSelect): Promise<OrderMeta> {
+    return { version: row.version, importedBy: await userRef(row.importedBy), updatedBy: await userRef(row.updatedBy), updatedAt: row.updatedAt };
+  }
+
   return {
     async saveRawPayload(input: RawPayloadInput): Promise<void> {
       const row = {
@@ -85,7 +107,10 @@ export function createRepository(db: Database) {
     },
 
     // Re-import: parsed fields are replaced, fields the user owns and translations are kept.
-    async saveOrder(order: Order, unreadableFields: string[]): Promise<void> {
+    // The first importer stays `importedBy`; every re-import bumps the version and records who did it.
+    async saveOrder(order: Order, unreadableFields: string[], options: WriteOptions = {}): Promise<void> {
+      const actorId = options.actorId ?? null;
+      const updatedAt = (options.now ?? new Date()).toISOString();
       const parsed = {
         sellerName: order.sellerName ?? null,
         createdAt: order.createdAt,
@@ -96,24 +121,29 @@ export function createRepository(db: Database) {
         totalPaidFen: order.totalPaidFen,
         unreadableFieldsJson: JSON.stringify(unreadableFields),
       };
-      await db.insert(orders).values({ orderId: order.orderId, ...parsed }).onConflictDoUpdate({ target: orders.orderId, set: parsed });
+      await db.transaction(async (tx) => {
+        await tx
+          .insert(orders)
+          .values({ orderId: order.orderId, ...parsed, importedBy: actorId, updatedBy: actorId, updatedAt })
+          .onConflictDoUpdate({ target: orders.orderId, set: { ...parsed, updatedBy: actorId, updatedAt, version: sql`${orders.version} + 1` } });
 
-      const lineIds = order.lines.map((line) => line.lineId);
-      await db.delete(orderLines).where(sql`${orderLines.orderId} = ${order.orderId} and ${notInArray(orderLines.lineId, lineIds)}`);
-      for (const [position, line] of order.lines.entries()) {
-        const parsedLine = {
-          orderId: order.orderId,
-          position,
-          productId: line.productId,
-          name: line.name,
-          variant: line.variant,
-          unitPriceFen: line.unitPriceFen,
-          lineTotalFen: line.lineTotalFen,
-          quantity: line.quantity,
-          imageUrl: line.imageUrl,
-        };
-        await db.insert(orderLines).values({ lineId: line.lineId, ...parsedLine }).onConflictDoUpdate({ target: orderLines.lineId, set: parsedLine });
-      }
+        const lineIds = order.lines.map((line) => line.lineId);
+        await tx.delete(orderLines).where(sql`${orderLines.orderId} = ${order.orderId} and ${notInArray(orderLines.lineId, lineIds)}`);
+        for (const [position, line] of order.lines.entries()) {
+          const parsedLine = {
+            orderId: order.orderId,
+            position,
+            productId: line.productId,
+            name: line.name,
+            variant: line.variant,
+            unitPriceFen: line.unitPriceFen,
+            lineTotalFen: line.lineTotalFen,
+            quantity: line.quantity,
+            imageUrl: line.imageUrl,
+          };
+          await tx.insert(orderLines).values({ lineId: line.lineId, ...parsedLine }).onConflictDoUpdate({ target: orderLines.lineId, set: parsedLine });
+        }
+      });
     },
 
     // A "missing" product never replaces one that already has a snapshot.
@@ -197,25 +227,46 @@ export function createRepository(db: Database) {
           notes: row.notes,
         },
         translations: Object.fromEntries(lineRows.map((line) => [line.lineId, { nameVi: line.nameVi, variantVi: line.variantVi }])),
+        meta: await readMeta(row),
       };
     },
 
-    // Returns false when the order does not exist.
-    async updateOrderInputs(orderId: string, inputs: Partial<OrderInputs>): Promise<boolean> {
+    // With `expectedVersion`, the edit only applies if nobody saved the order since the editor loaded it.
+    async updateOrderInputs(
+      orderId: string,
+      inputs: Partial<OrderInputs>,
+      options: WriteOptions & { expectedVersion?: number } = {},
+    ): Promise<UpdateInputsResult> {
       const existing = await db.query.orders.findFirst({ where: eq(orders.orderId, orderId) });
-      if (!existing) return false;
-      if (Object.keys(inputs).length > 0) await db.update(orders).set(inputs).where(eq(orders.orderId, orderId));
-      return true;
+      if (!existing) return { status: "not_found" };
+      const { expectedVersion } = options;
+      if (expectedVersion !== undefined && existing.version !== expectedVersion) {
+        return { status: "version_conflict", currentVersion: existing.version };
+      }
+      if (Object.keys(inputs).length === 0) return { status: "ok", version: existing.version };
+
+      const updatedAt = (options.now ?? new Date()).toISOString();
+      // The version is checked again inside the UPDATE, so two saves at the same moment cannot both win.
+      const [saved] = await db
+        .update(orders)
+        .set({ ...inputs, updatedBy: options.actorId ?? null, updatedAt, version: sql`${orders.version} + 1` })
+        .where(and(eq(orders.orderId, orderId), eq(orders.version, existing.version)))
+        .returning({ version: orders.version });
+      if (saved) return { status: "ok", version: saved.version };
+      const latest = await db.query.orders.findFirst({ where: eq(orders.orderId, orderId) });
+      return latest ? { status: "version_conflict", currentVersion: latest.version } : { status: "not_found" };
     },
 
-    // Removes the order, its lines and its raw capture (it holds the buyer's contact details).
+    // Removes the order, its lines and its raw capture.
     // Products stay: other orders may use them. Returns false when the order does not exist.
     async deleteOrder(orderId: string): Promise<boolean> {
       const existing = await db.query.orders.findFirst({ where: eq(orders.orderId, orderId) });
       if (!existing) return false;
-      await db.delete(orderLines).where(eq(orderLines.orderId, orderId));
-      await db.delete(rawPayloads).where(and(eq(rawPayloads.type, "order"), eq(rawPayloads.externalId, orderId)));
-      await db.delete(orders).where(eq(orders.orderId, orderId));
+      await db.transaction(async (tx) => {
+        await tx.delete(orderLines).where(eq(orderLines.orderId, orderId));
+        await tx.delete(rawPayloads).where(and(eq(rawPayloads.type, "order"), eq(rawPayloads.externalId, orderId)));
+        await tx.delete(orders).where(eq(orders.orderId, orderId));
+      });
       return true;
     },
 

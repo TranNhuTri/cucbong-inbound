@@ -2,6 +2,7 @@ import type { Product } from "@cucbong/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadOrderBody } from "../../test/helpers/fixtures";
 import { parseOrder } from "../parsers/1688/order-parser";
+import { createAccountRepository, type AccountRepository } from "./account-repository";
 import { openDatabase } from "./database";
 import { createRepository, type Repository } from "./repository";
 
@@ -22,8 +23,11 @@ function product(productId: string, snapshotStatus: "found" | "missing", name = 
 }
 
 let repository: Repository;
+let accounts: AccountRepository;
 beforeEach(async () => {
-  repository = createRepository(await openDatabase(":memory:"));
+  const db = await openDatabase(":memory:");
+  repository = createRepository(db);
+  accounts = createAccountRepository(db);
 });
 
 describe("orders", () => {
@@ -94,10 +98,10 @@ describe("orders", () => {
     expect((await repository.listOrders()).map((o) => o.orderId)).toEqual(["newer", order.orderId]);
   });
 
-  it("updateOrderInputs returns false for an unknown order and true for a known one", async () => {
-    expect(await repository.updateOrderInputs("nope", { notes: "x" })).toBe(false);
+  it("updateOrderInputs reports not_found for an unknown order and ok for a known one", async () => {
+    expect(await repository.updateOrderInputs("nope", { notes: "x" })).toEqual({ status: "not_found" });
     await repository.saveOrder(order, []);
-    expect(await repository.updateOrderInputs(order.orderId, { notes: "x" })).toBe(true);
+    expect(await repository.updateOrderInputs(order.orderId, { notes: "x" })).toEqual({ status: "ok", version: 2 });
   });
 });
 
@@ -139,5 +143,78 @@ describe("raw payloads and settings", () => {
     await repository.setSetting("k", "1");
     await repository.setSetting("k", "2");
     expect(await repository.getSetting("k")).toBe("2");
+  });
+});
+
+describe("shared workspace: who, when and version", () => {
+  const t0 = new Date("2026-12-14T08:00:00Z");
+  const t1 = new Date("2026-12-14T09:00:00Z");
+
+  async function person(email: string, displayName: string): Promise<string> {
+    return (await accounts.createUser({ email, displayName, role: "staff" }))!.id;
+  }
+
+  it("starts at version 1 with the importer recorded", async () => {
+    const linh = await person("linh@example.com", "Linh");
+    await repository.saveOrder(order, [], { actorId: linh, now: t0 });
+    expect((await repository.getOrder(order.orderId))?.meta).toEqual({
+      version: 1,
+      importedBy: { userId: linh, displayName: "Linh" },
+      updatedBy: { userId: linh, displayName: "Linh" },
+      updatedAt: "2026-12-14T08:00:00Z",
+    });
+  });
+
+  it("two people importing the same order update one record, the first importer stays", async () => {
+    const linh = await person("linh@example.com", "Linh");
+    const mai = await person("mai@example.com", "Mai");
+    await repository.saveOrder(order, [], { actorId: linh, now: t0 });
+    await repository.saveOrder(order, [], { actorId: mai, now: t1 });
+
+    expect(await repository.listOrders()).toHaveLength(1);
+    const meta = (await repository.getOrder(order.orderId))?.meta;
+    expect(meta).toMatchObject({ version: 2, importedBy: { displayName: "Linh" }, updatedBy: { displayName: "Mai" }, updatedAt: "2026-12-14T09:00:00Z" });
+  });
+
+  it("an import without a signed-in user leaves who as null", async () => {
+    await repository.saveOrder(order, []);
+    expect((await repository.getOrder(order.orderId))?.meta).toMatchObject({ importedBy: null, updatedBy: null });
+  });
+
+  it("an edit records who saved it and bumps the version", async () => {
+    const linh = await person("linh@example.com", "Linh");
+    await repository.saveOrder(order, [], { now: t0 });
+    expect(await repository.updateOrderInputs(order.orderId, { notes: "box 3" }, { actorId: linh, now: t1 })).toEqual({ status: "ok", version: 2 });
+    expect((await repository.getOrder(order.orderId))?.meta).toMatchObject({ version: 2, updatedBy: { displayName: "Linh" }, updatedAt: "2026-12-14T09:00:00Z" });
+  });
+
+  it("rejects an edit made on a stale version and changes nothing", async () => {
+    await repository.saveOrder(order, []);
+    await repository.updateOrderInputs(order.orderId, { notes: "first" }, { expectedVersion: 1 });
+
+    const result = await repository.updateOrderInputs(order.orderId, { notes: "second" }, { expectedVersion: 1 });
+
+    expect(result).toEqual({ status: "version_conflict", currentVersion: 2 });
+    expect((await repository.getOrder(order.orderId))?.inputs.notes).toBe("first");
+  });
+
+  it("an edit without expectedVersion always applies", async () => {
+    await repository.saveOrder(order, []);
+    await repository.updateOrderInputs(order.orderId, { notes: "a" });
+    expect(await repository.updateOrderInputs(order.orderId, { notes: "b" })).toEqual({ status: "ok", version: 3 });
+  });
+
+  it("two saves on the same version cannot both win", async () => {
+    await repository.saveOrder(order, []);
+    const results = await Promise.all([
+      repository.updateOrderInputs(order.orderId, { notes: "a" }, { expectedVersion: 1 }),
+      repository.updateOrderInputs(order.orderId, { notes: "b" }, { expectedVersion: 1 }),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual(["ok", "version_conflict"]);
+  });
+
+  it("an empty edit changes nothing, not even the version", async () => {
+    await repository.saveOrder(order, []);
+    expect(await repository.updateOrderInputs(order.orderId, {}, { expectedVersion: 1 })).toEqual({ status: "ok", version: 1 });
   });
 });
