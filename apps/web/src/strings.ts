@@ -9,7 +9,6 @@ export const strings = {
     empty: "Chưa có đơn nào. Mở đơn trên 1688, bấm tiện ích Cục Bông và gửi đơn lên máy chủ.",
     columns: { index: "#", orderId: "Mã đơn", paidAt: "Ngày thanh toán", lineCount: "Số lượng sản phẩm", total: "Đã trả", importedBy: "Nhập bởi", updated: "Cập nhật" },
     open: "Chi tiết",
-    downloadImages: "Tải ảnh",
     delete: "Xóa",
     confirmDelete: (orderId: string) => `Xóa đơn ${orderId}? Việc này không hoàn tác được.`,
   },
@@ -36,7 +35,6 @@ export const strings = {
     saving: "Đang lưu...",
     saved: "Đã lưu tự động.",
     exportExcel: "Export",
-    downloadImages: "Tải ảnh",
     lines: {
       image: "Ảnh",
       name: "Tên sản phẩm",
@@ -45,7 +43,6 @@ export const strings = {
       quantity: "SL",
       lineTotal: "Thành tiền",
       snapshot: "Snapshot",
-      images: "Ảnh",
     },
     snapshotFound: "Có",
     snapshotMissing: "Chưa có",

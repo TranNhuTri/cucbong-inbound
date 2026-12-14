@@ -105,7 +105,7 @@ Each part depends only on `core`. Extension and web never import each other.
 | --- | --- | --- | --- | --- |
 | `packages/core` | Data types, Zod schemas, API contracts | No I/O logic | zod | All |
 | `apps/extension` | Capture order API response, open snapshot tabs sequentially and capture their responses, detect captcha, offline send queue, status badge | No parsing, no AI key, never calls 1688 internal APIs itself | wxt | US-1.1, US-4.1, US-6.3 |
-| `apps/server` | Receive and store raw, parse, dedupe orders, translate, write SEO, build Excel, serve SPA | No access to 1688. *(until M4)* it downloads product images from the CDN; **M4:** the extension downloads them in the user's browser and the server only plans folders | hono, drizzle-orm, pg, @electric-sql/pglite, ai, exceljs | US-1.2–1.4, E2, E3, US-4.2–4.6, E5, US-6.1–6.2 |
+| `apps/server` | Receive and store raw, parse, dedupe orders, translate, write SEO, build Excel, serve SPA | The server plans folders and URLs. Only the extension downloads and archives product photos. | hono, drizzle-orm, pg, @electric-sql/pglite, ai, exceljs | US-1.2–1.4, E2, E3, US-4.2–4.6, E5, US-6.1–6.2 |
 | `apps/web` | Order list, preview, SEO review/edit/approve, settings, export button | Never calls AI or 1688 directly | react, vite, @tanstack/react-query, shadcn/ui | US-1.4, US-4.3, E5, E6 |
 
 ## 5. Data flow

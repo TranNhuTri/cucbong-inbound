@@ -2,7 +2,6 @@ import { serve } from "@hono/node-server";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createApp } from "./app";
-import { downloadImage } from "./images/image-fetcher";
 import { loadConfig } from "./config";
 import { createAccountRepository } from "./db/account-repository";
 import { openDatabase } from "./db/database";
@@ -20,7 +19,6 @@ const app = createApp({
   lock: createSnapshotLockRepository(db),
   attempts: createSignInAttemptRepository(db),
   config,
-  fetchImage: downloadImage,
   ...(existsSync(webDir) ? { webDir } : {}),
 });
 

@@ -1,6 +1,6 @@
 import type { Order, Product } from "@cucbong/core";
 import { describe, expect, it } from "vitest";
-import { downloadFolders, imageExtension, planImageFolders } from "./product-images";
+import { planImageFolders } from "./product-images";
 
 function line(lineId: string, productId: string, imageUrl: string): Order["lines"][number] {
   return { lineId, productId, name: "n", variant: "v", unitPriceFen: 100, quantity: 1, lineTotalFen: 100, imageUrl };
@@ -35,25 +35,5 @@ describe("planImageFolders", () => {
   it("falls back to the first line's picture when the product has no snapshot photos", () => {
     const plan = planImageFolders(order, [], new Map());
     expect(plan.map((folder) => folder.imageUrls)).toEqual([["https://x.test/line-a.jpg"], ["https://x.test/line-b.jpg"]]);
-  });
-});
-
-describe("imageExtension", () => {
-  it("reads the extension from the URL path, defaulting to jpg", () => {
-    expect(imageExtension("https://x.test/a.PNG")).toBe("png");
-    expect(imageExtension("https://x.test/a.jpeg?x=1")).toBe("jpg");
-    expect(imageExtension("https://x.test/a")).toBe("jpg");
-    expect(imageExtension("not a url")).toBe("jpg");
-  });
-});
-
-describe("downloadFolders", () => {
-  it("names files 0, 1, 2 inside each folder in page order and skips images that fail to download", async () => {
-    const folders = [
-      { folder: "1", productId: "pA", imageUrls: ["https://x.test/a1.jpg", "https://x.test/a2.png", "https://x.test/bad.jpg"] },
-      { folder: "2", productId: "pB", imageUrls: ["https://x.test/b1.gif"] },
-    ];
-    const files = await downloadFolders(folders, async (url) => (url.includes("bad") ? null : Buffer.from(url)));
-    expect(files.map((file) => file.path)).toEqual(["1/0.jpg", "1/1.png", "2/0.gif"]);
   });
 });

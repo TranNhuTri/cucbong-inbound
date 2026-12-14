@@ -25,7 +25,6 @@ describe("who may call what", () => {
     ["PATCH", "/api/orders/x"],
     ["DELETE", "/api/orders/x"],
     ["GET", "/api/orders/x/export"],
-    ["GET", "/api/orders/x/images.zip"],
     ["GET", "/api/orders/x/image-plan"],
     ["GET", "/api/settings"],
     ["PUT", "/api/settings"],

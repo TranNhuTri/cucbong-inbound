@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Eye, Trash2 } from "lucide-react";
+import { Eye, Trash2 } from "lucide-react";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthGate";
 import { Button } from "../components/ui/button";
@@ -74,12 +74,6 @@ export function OrdersPage({ onOpen }: { onOpen: (orderId: string) => void }) {
                       <Button variant="ghost" size="sm" onClick={() => onOpen(order.orderId)}>
                         <Eye />
                         {strings.orders.open}
-                      </Button>
-                      <Button variant="ghost" size="sm" asChild>
-                        <a href={api.imagesUrl(order.orderId)}>
-                          <Download />
-                          {strings.orders.downloadImages}
-                        </a>
                       </Button>
                       {user.role === "manager" && (
                         <Button
