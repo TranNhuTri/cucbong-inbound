@@ -1,13 +1,16 @@
 # M4 detail: shared shop workspace and deploy
 
-Parent: `PLAN.md`. Runs before M2 (SEO): release Excel export to the shop's staff first. **Status: PROPOSED, waiting for the user's review. Nothing here is built.**
+Parent: `PLAN.md`. Runs before M2 (SEO): release Excel export to the shop's staff first. **Status: PROPOSED (revision 2, 2026-12-13), waiting for the user's review. Nothing here is built.**
+**Revision 2:** (1) AI key and AI settings are out of M4, they are discussed and built in M2; (2) new section "Data security on the free platforms" with data minimization and new decisions D11-D14; (3) DB backups de-scoped (D13): the exported Excel is the shop's record, the DB is a working store; (4) user answers of 2026-12-14: D9, D11, D12, D14 confirmed; extra hardening D15-D19 added; the 1688 delivery contact is the forwarding warehouse's; no translation in M4 (product names stay Chinese).
 **Done when:** 2-3 invited staff sign in to the hosted web app, pair their Chrome extension, import the shop's 1688 orders, see the **same shared order list**, export Excel and download product images per product, on Render + Neon.
 
 ## Business model (agreed with the user)
 - The tool serves **one shop (Cục Bông)**. Users are the shop's admins/staff who already have access to the shop's 1688 account.
 - All users see **the same orders** (a shared workspace). There is no per-user data isolation. What must be isolated is **access**: only invited people can sign in.
-- 1688 is the source of truth for orders. Losing imported orders is tolerable (re-import), but data entered by staff in this tool (shipping fee, discounts, edited translations, later approved SEO text) is **not** on 1688 and must be kept safe, so it lives in the database, not on a disk.
+- 1688 is the source of truth for orders. The tool's output is the **Excel file**, and the exported Excel (with the staff-entered shipping fee, discounts and edited translations) is the shop's record of each order. The database is a **working store**, not an archive: losing it is tolerable (re-import from 1688, re-enter inputs from the last Excel). It lives in Neon only because Render has no persistent disk. (M2 re-checks this when approved SEO text is added.)
 - Product images are downloaded **by the extension in the staff member's own browser** from the snapshot page. The server never contacts 1688 (this removes the old "cloud IP blocked" risk).
+- **Out of M4: AI.** No AI key, no AI settings, no per-user keys. M2 decides how the AI part works. M4 does not touch the existing AI-key code or settings fields; it only makes sure nothing new depends on them.
+- **No translation in M4 (user, 2026-12-14):** product names stay in Chinese in the app, the Excel and the image folder names. The Excel already keeps the Chinese name in column B and a `GOOGLETRANSLATE` formula in the Vietnamese column, so it needs no change. Translation is decided in M2.
 
 ## Chosen platform (free first)
 | Part | Choice | Why / limit that matters |
@@ -17,27 +20,77 @@ Parent: `PLAN.md`. Runs before M2 (SEO): release Excel export to the shop's staf
 | Extension | Chrome Web Store, **unlisted** | Fallback: zip + "Load unpacked". Developer registration fee: not yet checked. |
 | Accounts | Our own email + password sign-in | Neon has no auth product. |
 
-These limits come from the vendors' pages found on 2026-12-13 and can change: re-read both pricing pages before T7. Render's and Neon's terms on commercial use were **not** checked; the user should confirm them.
+These limits come from the vendors' pages found on 2026-12-13 and can change: re-read both pricing pages before T7.
 
 **Consequences of the free tier, designed for rather than hidden:**
 - The first request after idle waits about a minute. The extension and web UI must show "server is waking up" and retry, not fail. No keep-alive pings (Render says that is not the free tier's purpose).
 - No local files: the SQLite file, the server image fetcher and the server zip all go away.
 - Everything stateful lives in Neon, including sessions, tokens and the snapshot lock.
-- Free tier has no managed backup guarantee we rely on: T7 adds a scheduled export of the DB (`pg_dump` to a location the user owns) and a restore test.
+- Free tier keeps only a short restore history (Neon Free: 6 hours per current docs). Accepted: no scheduled DB backup in M4 (D13); the exported Excel files are the record.
+
+## Data security on the free platforms
+
+### What data we would host (classification)
+| Data | Sensitivity | Where it comes from | Plan |
+| --- | --- | --- | --- |
+| Password hashes, session ids, extension tokens | **High** (account takeover) | Our own auth | Store only hashes (scrypt for passwords, SHA-256 for random tokens and session ids). Raw values never stored or logged. |
+| Contact details inside the raw 1688 order JSON (name, phone, address) | Medium: it is the **forwarding warehouse's** contact (confirmed by the user), business data, not customers' | 1688 order payload, kept as `raw` for re-parse | **Do not store them** anyway (D11). The parsed `Order` model has no such fields, so the Excel does not need them. |
+| Orders, prices, supplier, product names and images | Medium (business information, not personal) | Parsed from 1688 | Kept in Neon. Loss is recoverable by re-import. |
+| Staff-entered inputs (shipping fee, discounts, notes, edited translations) | Medium | Staff | Kept in Neon; the exported Excel holds a copy, so a DB loss means re-entering them from the last Excel. |
+| Audit log (who did what, sign-in times) | Low-medium (staff personal data) | Our app | Kept, no passwords or tokens inside, no IP addresses unless needed (decide in T3). |
+
+Confirmed by the user (2026-12-14): the 1688 delivery contact is the **forwarding warehouse's**, not end customers'. Severity is medium; D11 still removes it (nothing needs it, and it shrinks the stored rows).
+
+### What the vendors actually give us (found 2026-12-13, to be re-verified in T7)
+- **Neon:** data encrypted at rest with AES-256 (keys managed by the cloud provider's KMS); SOC 2 Type 1/Type 2 reported, with the full audit reports offered to the Scale plan only; a public SOC 3 summary exists. Customer-managed encryption keys are on Neon's roadmap, **not available**. Free-plan history-restore window: **6 hours** (max 1 GB of history) per the current docs; older changelogs say otherwise, re-check in the console at T7.
+- **Render:** TLS 1.2+ for traffic and dashboard; environment variables encrypted at rest; SOC 2 Type 2, with the report restricted to higher-tier workspaces under NDA; workspace audit log records who views or changes env vars. **App logs appear unredacted in the dashboard and API.** Official docs say free instances are **not for production applications**.
+- **Neither vendor gives us on free:** compliance reports, an uptime/support commitment, or a backup guarantee. Neon says production use is a reason to move to a paid plan. We did **not** find an explicit ban on commercial use in either free plan; the terms of both must still be read by the user (not done).
+- **Region:** both vendors offer Singapore; to be confirmed in T7. The default region may be in the US, so the region is chosen explicitly at creation, closest to the users.
+
+### Risk register
+| # | Risk | Likelihood / impact | Mitigation | Residual risk |
+| --- | --- | --- | --- | --- |
+| R1 | A vendor employee, or a vendor breach, exposes the data | Low / depends on data | Encryption at rest is the vendor's; we cannot add our own keys. **Reduce what is stored (D11)** so a breach exposes business data, not contact details. | Business data (prices, suppliers) readable by the vendor. Accepted. |
+| R2 | Our app has a hole (weak sign-in, missing role check, injection) | Medium / high | scrypt, rate limit, HttpOnly + Secure + SameSite cookie, no wildcard CORS, Zod validation on every input, parameterized queries only (Drizzle), role checks tested for every route (T3 done-criteria), `Origin` check on every state-changing request (D15), security headers (CSP, `X-Content-Type-Options`, no framing). | Normal application risk. |
+| R3 | Credentials leak (Neon connection string, session secret) | Medium / critical | Secrets only in Render env vars; `guard.mjs` blocks writing connection strings to files; separate DB roles: the app role has no DDL rights, migrations use a different role (T2/T7); long generated DB passwords, rotate if exposed (D17). | The Neon DB is reachable from the internet by whoever holds the connection string (D17). Anyone with access to the Render workspace can read env vars: keep workspace members to the owner only. |
+| R4 | Personal data in logs (Render shows logs unredacted) | Medium / medium | Logging rule in `SECURITY.md`: never log bodies, headers, cookies, emails, raw payloads; log ids only. A test sends an ingest and checks the log output. | Low. |
+| R5 | Data loss: Neon free keeps 6 h of history, Render disk is wiped | Low-medium / low | No DB backup (D13). Orders are re-imported from 1688; staff inputs are re-entered from the last exported Excel. Neon's 6 h restore covers quick mistakes. | Staff inputs not yet exported are lost. Accepted by the user. |
+| R6 | Free tier limits hit (1 GB, CU-hours) or the vendor suspends a free resource | Low / medium | Usage check in `DEPLOY.md`; text data is far below 1 GB; the stored `raw` JSON is the main growth, which D11 also shrinks. Upgrade path documented and costed (D14). | Service stops until upgraded or restored elsewhere. |
+| R7 | A staff leaver keeps access (shared 1688 account, sessions, tokens) | Medium / high | Disable user = sessions and extension token die immediately (T3 test); the 1688 password change is a manual step in the runbook. | Depends on the shop following the runbook. |
+| R8 | Stolen staff laptop or browser: extension token and 1688 session | Medium / medium | Per-user, revocable extension token; sessions expire (D7); manager can revoke. | Standard. |
+| R9 | The extension itself (broad host permissions, supply chain) | Low / high | Narrow `host_permissions` (1688 pages, our server origin, `*.alicdn.com` only); no remote code; token never sent to any other origin; origin-checked pairing message. | Low. |
+| R10 | Vendor terms: free plan unsuitable for business use | Unknown | User reads both terms before T7; D14 decides free vs paid. | Open until read. |
+
+### Data minimization (D11), the main mitigation
+- `repository.ts` already treats the raw capture as sensitive (comment on delete). Today the raw JSON is stored whole so the parser can be re-run later.
+- Change: before the raw order JSON is persisted, remove the contact-detail fields. This lives in `apps/server/src/parsers/1688/` (the only place that knows 1688 formats), as a pure function `redactOrderPayload(raw)`; the ingest service calls it before saving.
+- How to find the fields without reading values: inspect only **key names/structure** of the raw capture (allowed by `CLAUDE.md`), list the contact-related keys, and record the key paths in this plan for the user to confirm.
+- Approach options: **(a)** remove known contact key paths (simple; a new 1688 field would pass through); **(b)** keep only an allowlist of keys the parser reads (strictest; brittle when the parser grows). Proposal: **(a)** plus a test on the masked fixture that fails if any key whose name looks like name/phone/mobile/address/receiver remains, so a 1688 change is caught.
+- A one-off cleanup removes contact fields from already-stored raw rows before any data is copied to Neon.
+- Snapshot payloads are product pages with no buyer data; to be confirmed by the same structure check.
 
 ## Decisions to confirm (proposed answers)
 | # | Question | Proposal |
 | --- | --- | --- |
 | D1 | Users | Invite-only, up to about 20, one shop. No public sign-up. |
-| D2 | Roles | **manager**: create/disable accounts, set the AI key and global settings, delete orders, view the audit log. **staff**: import, edit, export, download images. |
-| D3 | Accounts | The manager creates an account and gets a **one-time invite link** (valid 7 days) the person uses to set a password. Password reset works the same way (manager issues a new link). No email service needed in M4. |
-| D4 | AI key | Postponed per-user keys. One **global** key, manager-only, stored as today. Watch cost; optional later: per-user daily translation cap. |
+| D2 | Roles | **manager**: create/disable accounts, set global settings (exchange rate, margin), delete orders, release the snapshot lock, view the audit log. **staff**: import, edit, export, download images. |
+| D3 | Accounts | The manager creates an account and gets a **one-time invite link** (valid 48 hours, D18) the person uses to set a password. Password reset works the same way. No email service needed in M4. |
+| D4 | AI | **Out of M4.** Discussed and built in M2. Nothing in M4 adds or changes AI key handling. |
 | D5 | Database | **Move from SQLite (libsql) to Neon Postgres**, Drizzle `pg-core`. Repositories keep their interfaces; business-rule tests stay unchanged. Postgres driver and test database (in-memory PGlite or a Neon dev branch) are chosen at the start of T2. |
-| D6 | Local mode | **Dropped.** One mode only (signed-in, hosted). Local development uses the same code with a dev database. Avoids two auth paths to maintain. |
-| D7 | Sign-in | Email + password, `scrypt` hash (Node `crypto`, no new dependency), session cookie (HttpOnly, Secure, SameSite=Lax), sign-in rate limit. Sessions stored in Neon. |
-| D8 | Extension auth | One extension token **per user** (shown once, revocable), so actions are attributable and a leaver can be cut off. |
-| D9 | Image folder names | Translated Vietnamese product name if it exists, otherwise the original name. **Unconfirmed by the user.** |
-| D10 | Billing | None. Internal use. No card is required by Render/Neon free tiers (as far as the pages state). |
+| D6 | Local mode | **Dropped.** One mode only (signed-in, hosted). Local development uses the same code with a dev database. |
+| D7 | Sign-in | Email + password, `scrypt` hash (Node `crypto`, no new dependency), session cookie (HttpOnly, Secure, SameSite=Lax), sign-in rate limit, idle and absolute session expiry. Sessions stored in Neon as hashes. |
+| D8 | Extension auth | One extension token **per user** (shown once, stored hashed, revocable). |
+| D9 | Image folder names | `NN - <product name>`, using the original **Chinese** name (no translation in M4). **Confirmed 2026-12-14.** |
+| D10 | Billing | None. Internal use. No card required by the free tiers (as far as the pages state). |
+| D11 | Contact details in raw orders | **Do not store them** (redact at ingest, one-off cleanup of old rows). Approach (a) above. **Confirmed 2026-12-14.** |
+| D12 | Region | Choose the same region for Render and Neon, closest to the users (Singapore if both offer it); never leave the default. **Confirmed 2026-12-14.** |
+| D13 | Backups | **Decided by the user (2026-12-13): no scheduled DB backup in M4.** The exported Excel is the record; the DB is a working store. Rely on Neon's built-in restore window for quick mistakes. Revisit in M2 if approved SEO content becomes data that exists only in the DB. |
+| D14 | Free vs paid | Decide after the user reads both vendors' terms. Free is acceptable for the staff pilot (T8) given D11. For **daily real use** the plan costs the minimum paid setup (mainly a Render always-on instance to remove the 1-minute cold start) so the user can compare. **Confirmed 2026-12-14.** |
+| D15 | CSRF | Every state-changing request (POST/PUT/PATCH/DELETE) with a session cookie must carry an `Origin` equal to the app origin, else 403. Extension requests use the bearer token, not the cookie. |
+| D16 | Sign-in rate limit | Failed-attempt counters live in Neon (not in memory), so a Render restart does not reset them. Limit per email and per IP, with a cool-down. |
+| D17 | DB exposure | Neon free is expected to have no IP allowlist (check in T7), so the DB is reachable by anyone with the connection string: long generated passwords for both DB roles, `sslmode=require`, connection string only in Render env, rotation steps in `DEPLOY.md`. |
+| D18 | Invite and reset links | Valid **48 hours**, one-time, stored as a hash; a new link cancels the previous one; the manager can revoke. |
+| D19 | Deploy safety | `main` protected on GitHub: merge only by PR with CI (typecheck, lint, tests) green. Render deploys from `main` only, and only after CI passes if Render offers that option (check in T7). Rollback steps in `DEPLOY.md`. |
 
 ## Shared-workspace rules (new business logic, TDD)
 - **Dedupe by 1688 order id, globally.** Two people importing the same order update one record.
@@ -46,7 +99,7 @@ These limits come from the vendors' pages found on 2026-12-13 and can change: re
 - **Snapshot lock:** one shop-wide lock so two people do not run the snapshot loop at once (it uses the shared 1688 session and risks a captcha). The lock has an owner and an expiry so a closed browser does not block everyone; the manager can release it.
 - **Approved content is never overwritten** by re-import (existing rule, unchanged).
 - **Delete:** manager only.
-- **Audit log:** who imported, edited, exported, deleted, signed in, created or disabled accounts.
+- **Audit log:** who imported, edited, exported, deleted, signed in, created or disabled accounts. Never contains passwords, tokens or order contact details.
 - **Disabled user:** sessions and extension token stop working immediately.
 - **Shared 1688 account is the shop's matter:** when someone leaves, disable them here and change the 1688 password.
 
@@ -59,12 +112,10 @@ Flow: the user opens a product's **snapshot page** → popup button "Tải ảnh
 5. "Whole order" repeats this for every product; "this product" does one folder. Failed images are listed to the user, not dropped silently.
 6. The server image fetcher, `images.zip` route and server `zip.ts` are deleted afterwards; `planImageFolders` becomes a plan-only endpoint.
 
-## Risks to settle early
-- **Cold start vs extension:** an import sent while Render sleeps may time out. T5 adds wake-up handling and idempotent retry (the ingest is already deduped by order id). Real wake-up times are unmeasured: check them on the first deploy (T7) and adjust timeouts.
-- **Free-tier numbers** (Render sleep, Neon limits) come from vendor pages and are untested here.
-- **`SECURITY.md` and `guard.mjs` conflict with this phase** ("server binds to localhost", "pairing token only in `settings`"). T1 updates them deliberately; neither is bypassed.
+## Other risks to settle early
+- **Cold start vs extension:** an import sent while Render sleeps may time out. T5 adds wake-up handling and idempotent retry (the ingest is already deduped by order id). Real wake-up times are unmeasured: check them on the first deploy (T7).
+- **`SECURITY.md`, `PROJECT-STRUCTURE.md`, `CODING-GUIDELINES.md` conflict with this phase** ("server binds to localhost", "pairing token in `settings`", "SQLite"). T1 updates them deliberately; `guard.mjs` is not bypassed.
 - **1688 safety rules do not change:** no auto-login, no calls to 1688 internal APIs, sequential snapshots with delay, stop on captcha. Image fetching from the CDN is a read the user's own browser would do on that page; keep it slow and stop on blocks.
-- **Personal data:** orders hold buyer name, phone and address. They now sit in a hosted DB: HTTPS only, no personal data in logs, backups kept private.
 
 ## Order and dependencies
 ```
@@ -74,25 +125,27 @@ T1 ─▶ T2 ─▶ T3 ─▶ T4 ─▶ T5 ─▶ T6 ─▶ T7 ─▶ T8
 ## Tasks
 
 ### T1. Security rules and core schemas (TDD)
-- Update `SECURITY.md` (hosted, HTTPS, sessions, per-user tokens, roles, global AI key manager-only, DB backups) and `guard.mjs` only as far as needed.
-- `packages/core`: `User`, `Role`, `Session`, invite, sign-in request/response, extension token, lock, audit event, order version field, image-plan response.
+- Update `SECURITY.md` (hosted, HTTPS only, sessions, per-user hashed tokens, roles, data minimization D11, logging rule, secrets only in Render env, no DB backup by decision D13, vendor limits and the risk register link), and the conflicting lines in `PROJECT-STRUCTURE.md` / `CODING-GUIDELINES.md`. **No AI-key text is added or removed.**
+- `guard.mjs`: keep all current rules; add: block writing a Postgres connection string with a password into a file.
+- `packages/core`: `User`, `Role`, sign-in request/response, invite, set-password, extension token (created vs info, token only in created), snapshot lock, audit event, order version fields and `expectedVersion` on edits, conflict response, image-plan response. **No settings/AI schemas change.**
 - **Done:** schemas + tests approved by the user.
 
-### T2. Data layer: SQLite → Postgres, shared columns (TDD)
+### T2. Data layer: SQLite → Postgres, shared columns, data minimization (TDD)
 - First, pick the Postgres driver and the test database approach (PGlite vs Neon dev branch); record the choice here.
-- Drizzle `pg-core` schema and migrations; add `users`, `sessions`, `invites`, `extension_tokens`, `snapshot_lock`, `audit_log`; add `importedBy`, `updatedBy`, `updatedAt`, `version` to orders.
+- Drizzle `pg-core` schema and migrations; add `users`, `sessions`, `invites`, `extension_tokens`, `snapshot_lock`, `audit_log`, `sign_in_attempts` (D16); add `importedBy`, `updatedBy`, `updatedAt`, `version` to orders. Two DB roles: app (DML only) and migration (DDL).
+- `redactOrderPayload` in `parsers/1688/` (TDD on the masked fixture), called by ingest before saving; key paths recorded here after a structure-only inspection.
 - Repositories keep their interfaces; **existing business tests stay as they are** (never edited to pass). Add contract tests for dedupe, version conflict, lock expiry.
-- One-off script to copy the owner's existing local SQLite orders into Neon (optional; re-import is acceptable).
-- **Done:** whole server suite green on Postgres; user approves.
+- One-off script to copy the owner's local SQLite orders into Neon, **redacting first**, or skip it and re-import.
+- **Done:** whole server suite green on Postgres; the stored raw has no contact keys (test); user approves.
 
 ### T3. Auth and API
-- Sign-in/out, session middleware, role checks, invite and reset links, disable user, per-user extension token (ingest uses it), sign-in rate limit, CORS limited to the app origin (no wildcard).
-- Snapshot lock endpoints, concurrency check on edits, audit writes, image-plan endpoint.
-- **Done:** API tests (no session = 401; staff on manager route = 403; disabled user = 401; stale version = 409; lock held = 409).
+- Sign-in/out, session middleware, role checks, invite and reset links, disable user, per-user extension token (ingest uses it), sign-in rate limit stored in the DB (D16), `Origin` check on writes (D15), invite/reset links per D18, CORS limited to the app origin (no wildcard), security headers, request logging that records ids only.
+- Snapshot lock endpoints, concurrency check on edits, audit writes, image-plan endpoint. Global settings (exchange rate, margin) editable by the manager only.
+- **Done:** API tests (no session = 401; staff on manager route = 403; disabled user = 401; stale version = 409; lock held = 409; cookie write with a wrong or missing `Origin` = 403; rate limit still applies after a server restart; used or expired invite link = rejected; log output contains no email/token/payload).
 
 ### T4. Web: sign-in, users, pairing
 - Sign-in page, sign-out in the sidebar, manager's users page (create, invite link, disable, reset), audit log view, "Ghép nối tiện ích" button, "who/when" shown on orders, conflict message, "server is waking up" state. Vietnamese labels.
-- AI key field visible to the manager only.
+- Global settings visible and editable by the manager only; staff see them read-only.
 - **Done:** user runs the flow on a dev database.
 
 ### T5. Extension: pairing, wake-up handling, image download
@@ -105,15 +158,18 @@ T1 ─▶ T2 ─▶ T3 ─▶ T4 ─▶ T5 ─▶ T6 ─▶ T7 ─▶ T8
 - Delete `image-fetcher.ts`, `zip.ts`, the `images.zip` route and the web button that used it; keep `planImageFolders` tests.
 - **Done:** typecheck, lint, tests green.
 
-### T7. Deploy and backups
-- `render.yaml` (or documented manual setup): build, start command, health check path; secrets only in Render env vars (never in the repo); Neon connection string via env.
-- Scheduled DB export and one restore test; runbook `docs/engineering/DEPLOY.md` (update, rollback, add or remove a user, what to do when the free tier limits are hit).
-- Measure the real Render wake-up and Neon first-query times on the first deploy and tune extension timeouts; re-read Render/Neon pricing and terms; Chrome Web Store unlisted submission.
-- **Done:** the hosted URL works from a clean machine.
+### T7. Deploy and vendor checks
+- `render.yaml` (or documented manual setup): build, start command, health check path; region per D12; secrets only in Render env vars; Neon connection string with `sslmode=require`; Render workspace limited to the owner.
+- D17: generated DB passwords, check whether Neon free offers an IP allowlist. D19: GitHub branch protection on `main`, Render deploy only from `main` after CI (if offered).
+- Runbook `docs/engineering/DEPLOY.md` (update, rollback, add or remove a user, rotate secrets, what to do when limits are hit or a leak is suspected, how to use Neon's restore window, and that the DB is not backed up per D13).
+- Measure the real Render wake-up and Neon first-query times and tune extension timeouts.
+- **User reads and confirms** Render and Neon terms for business use, and the current free-plan restore window; re-read pricing; produce the D14 cost comparison; Chrome Web Store unlisted submission.
+- **Done:** the hosted URL works from a clean machine; the D14 decision is recorded.
 
 ### T8. Acceptance with real staff
-- 2-3 staff: sign in, pair, import, snapshots, translate, Excel, image download per product and whole order, edit conflict, lock, sign-out, disabled-account check, backup restore.
+- 2-3 staff: sign in, pair, import, snapshots, Excel (Chinese product names), image download per product and whole order, edit conflict, lock, sign-out, disabled-account check.
+- Security checks: no contact keys in stored rows, logs clean after the run, a staff account cannot reach manager routes, a disabled account is cut off at once.
 - Fix issues, mark M4 done. **Done:** the user accepts.
 
 ## Out of M4
-SEO generation (M2, on the same shared model), public sign-up, billing, per-user AI keys, email delivery, SSO, Shopee bulk-upload template (Phase 2).
+AI key, AI settings and SEO generation (M2, on the same shared model), public sign-up, billing, email delivery, SSO, Shopee bulk-upload template (Phase 2).
