@@ -2,7 +2,7 @@ import { ingestResponseSchema, type IngestResponse } from "@cucbong/core";
 import type { CapturedEntry } from "../messages";
 import { loadServerSettings } from "./server-settings";
 
-export type SendResult = { ok: true; response: IngestResponse } | { ok: false; error: string };
+type SendResult = { ok: true; response: IngestResponse } | { ok: false; error: string };
 
 // Adapter for the localhost server only. It never throws: the caller shows `error` to the user.
 async function request(path: string, init?: RequestInit): Promise<Response | string> {

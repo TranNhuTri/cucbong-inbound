@@ -2,8 +2,8 @@ import type { SettingsResponse, UpdateSettingsRequest } from "@cucbong/core";
 import { randomBytes } from "node:crypto";
 import type { Repository } from "../db/repository";
 
-export const DEFAULT_EXCHANGE_RATE = 3600; // VND per CNY, a starting point the user edits
-export const DEFAULT_PROFIT_MARGIN = 0.3;
+const DEFAULT_EXCHANGE_RATE = 3600; // VND per CNY, a starting point the user edits
+const DEFAULT_PROFIT_MARGIN = 0.3;
 
 const KEY = { aiKey: "ai_key", exchangeRate: "exchange_rate", profitMargin: "profit_margin", pairingToken: "pairing_token" } as const;
 

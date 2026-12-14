@@ -3,7 +3,7 @@ import type { Order, Product } from "@cucbong/core";
 // Returns the image bytes, or null when the download failed.
 export type ImageFetcher = (url: string) => Promise<Buffer | null>;
 
-export interface ProductImageFolder {
+interface ProductImageFolder {
   // Folder name: 1, 2, 3... in the order the products first appear in the order.
   folder: string;
   productId: string;

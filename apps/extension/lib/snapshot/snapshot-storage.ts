@@ -7,7 +7,7 @@ const STATE_KEY = "snapshotQueue";
 const RESULTS_KEY = "snapshotResults";
 
 /** Captured snapshot responses keyed by `orderEntries[].id`. */
-export type SnapshotResults = Record<string, CapturedEntry>;
+type SnapshotResults = Record<string, CapturedEntry>;
 
 export async function loadState(): Promise<QueueState> {
   const stored = await browser.storage.local.get(STATE_KEY);

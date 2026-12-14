@@ -5,7 +5,7 @@ const envSchema = z.object({
   DB_PATH: z.string().min(1).default("data/app.db"),
 });
 
-export type ServerConfig = { port: number; dbPath: string };
+type ServerConfig = { port: number; dbPath: string };
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): ServerConfig {
   const parsed = envSchema.parse(env);
