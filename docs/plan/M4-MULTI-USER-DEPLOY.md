@@ -1,6 +1,6 @@
 # M4 detail: shared shop workspace and deploy
 
-Parent: `PLAN.md`. Runs before M2 (SEO): release Excel export to the shop's staff first. **Status (2026-12-14): T1-T4 done and merged to `main` (T4 = #12). The user tested T5 on a real order. T6 merged (#16). T7 in progress (files written, nothing deployed yet). T8 not started.**
+Parent: `PLAN.md`. Runs before M2 (SEO): release Excel export to the shop's staff first. **Status (2026-12-15): T1-T6 done and merged to `main` (T6 = #16). T7 in progress: Neon and Render are deployed, migrations applied (user-run); extension Chrome Web Store (unlisted) submission being prepared. T8 not started.**
 **Revision 2:** (1) AI key and AI settings are out of M4, they are discussed and built in M2; (2) new section "Data security on the free platforms" with data minimization and new decisions D11-D14; (3) DB backups de-scoped (D13): the exported Excel is the shop's record, the DB is a working store; (4) user answers of 2026-12-14: D9, D11, D12, D14 confirmed; extra hardening D15-D19 added; the 1688 delivery contact is the forwarding warehouse's; no translation in M4 (product names stay Chinese); (5) user decision of 2026-12-14: the **audit log is dropped from M4** (D20), the snapshot lock stays.
 **Done when:** 2-3 invited staff sign in to the hosted web app, pair their Chrome extension, import the shop's 1688 orders, see the **same shared order list**, export Excel and download product images per product, on Render + Neon.
 
@@ -195,12 +195,16 @@ T1 ─▶ T2 ─▶ T3 ─▶ T4 ─▶ T5 ─▶ T6 ─▶ T7 ─▶ T8
 - **User reads and confirms** Render and Neon terms for business use, and the current free-plan restore window; re-read pricing; produce the D14 cost comparison; Chrome Web Store unlisted submission.
 - **Done:** the hosted URL works from a clean machine; the D14 decision is recorded.
 
-**T7 progress (2026-12-15, branch `feat/m4-t7-deploy`):**
-- Written: `render.yaml` (free web service, Singapore, `autoDeployTrigger: checksPass`, build = web app only, start = `pnpm start`, health `/api/health` which does not touch the DB) and `docs/engineering/DEPLOY.md` (first deploy, update/rollback, users, secrets, restore, limits and a table of values to measure).
-- Decisions: migrations are run by hand with the migration role from the owner's machine (Render free has no pre-deploy command, and the app role has no DDL); the first manager is created with `create-manager`; the extension is built on a developer machine with `VITE_SERVER_URL`.
-- Not verified yet (marked **(verify)** in DEPLOY.md): Neon role/owner steps in the console, IP allowlist, restore window, `checksPass` on push, real `X-Forwarded-For`, wake-up times.
-- Pending for the user: create the Neon and Render accounts, enter secrets in Render, read both vendors' terms, decide D14, Chrome Web Store submission, branch protection on `main`.
-- Next: user creates Neon + Render; deploy; fill the measurement table; tune extension timeouts.
+**T7 progress (2026-12-15):**
+- Merged: `render.yaml` and `docs/engineering/DEPLOY.md` (#18); fix so the Render build skips the extension install, which needs `VITE_SERVER_URL` (#19). CI added in #17.
+- Deployed by the user: Neon project (Singapore, Free, roles `cucbong_migrate` and `cucbong_app`, database `cucbong`; passwords kept only by the user) and the Render web service from the Blueprint (`DATABASE_URL`, `APP_ORIGIN` entered by the user). Migrations applied manually with the migration role. The user considers the deploy done.
+- Neon findings (now in DEPLOY.md): Free plan has no IP allowlist (D17 relies on long passwords), restore window is 6 h, role and database steps work as written.
+- Decisions: migrations run by hand from the owner's machine (no Render pre-deploy on free, app role has no DDL); first manager via `create-manager`; extension built on a developer machine with `VITE_SERVER_URL` (https required except localhost).
+- Known extension behaviour: the saved `serverUrl` (from pairing) overrides the build URL, so a rebuilt extension keeps an old address until the user re-pairs or edits the server field. Possible UX fix: warn or reset when they differ (not done).
+- Render page was flagged "deceptive" by the browser (new `onrender.com` subdomain with a login form). Remedy: Safe Browsing report, custom domain long term.
+- Chrome Web Store: the listing needs a $5 developer fee, a zip from `wxt zip`, English description, permission reasons (`storage`, `alarms`, `downloads`, host permissions), 1280x800 screenshots, privacy policy URL. The dev console cannot be scripted by Claude in Chrome; the user fills it by hand. Screenshots must mask personal data (name, phone, address).
+- Still open: confirm the first manager was created and the real URL works from a clean machine; measure Render wake-up and Neon first-query times (DEPLOY.md table) and tune extension timeouts; verify `checksPass` on push and real `X-Forwarded-For`; GitHub branch protection on `main` (D19); user reads Render and Neon terms (R10) and D14 decision; bump extension version to 0.1.0 and publish privacy policy page.
+- Manual acceptance of T7 stays pending until the user confirms.
 
 ### T8. Acceptance with real staff
 - 2-3 staff: sign in, pair, import, snapshots, Excel (Chinese product names), image download per product and whole order, edit conflict, lock, sign-out, disabled-account check.
