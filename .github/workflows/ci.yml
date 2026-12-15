@@ -16,6 +16,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # The extension build requires an https app address. CI only checks that it builds; nothing is released.
+      VITE_SERVER_URL: https://app.example.com
     steps:
       - uses: actions/checkout@v4
 
