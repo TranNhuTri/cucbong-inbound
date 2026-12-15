@@ -42,4 +42,4 @@ Status: Vitest set up at M1/T1; details below are in use.
 
 ## Open items
 
-- Whether to add a CI check.
+- CI: `.github/workflows/ci.yml` runs lint, typecheck, test and build on every pull request and on pushes to `main`. Tests use in-memory PGlite, so CI needs no database or secrets.
