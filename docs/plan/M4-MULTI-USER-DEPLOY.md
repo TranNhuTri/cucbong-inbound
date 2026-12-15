@@ -1,6 +1,6 @@
 # M4 detail: shared shop workspace and deploy
 
-Parent: `PLAN.md`. Runs before M2 (SEO): release Excel export to the shop's staff first. **Status (2026-12-15): T1-T6 done and merged to `main` (T6 = #16). T7 accepted by the user (2026-12-15): Neon and Render are deployed, migrations applied; the extension is submitted to the Chrome Web Store (unlisted) and waiting for Google's review. T8 not started.**
+Parent: `PLAN.md`. Runs before M2 (SEO): release Excel export to the shop's staff first. **Status (2026-12-15): M4 is DONE. T1-T7 accepted and merged; T8 (acceptance with real staff) reported complete by the user on 2026-12-15. The extension is submitted to the Chrome Web Store (unlisted) and waits for Google's review. Next milestone: M2 (SEO content through an MCP server), see `M2-SEO-CONTENT.md`.**
 **Revision 2:** (1) AI key and AI settings are out of M4, they are discussed and built in M2; (2) new section "Data security on the free platforms" with data minimization and new decisions D11-D14; (3) DB backups de-scoped (D13): the exported Excel is the shop's record, the DB is a working store; (4) user answers of 2026-12-14: D9, D11, D12, D14 confirmed; extra hardening D15-D19 added; the 1688 delivery contact is the forwarding warehouse's; no translation in M4 (product names stay Chinese); (5) user decision of 2026-12-14: the **audit log is dropped from M4** (D20), the snapshot lock stays.
 **Done when:** 2-3 invited staff sign in to the hosted web app, pair their Chrome extension, import the shop's 1688 orders, see the **same shared order list**, export Excel and download product images per product, on Render + Neon.
 
@@ -211,6 +211,7 @@ T1 ─▶ T2 ─▶ T3 ─▶ T4 ─▶ T5 ─▶ T6 ─▶ T7 ─▶ T8
 - 2-3 staff: sign in, pair, import, snapshots, Excel (Chinese product names), image download per product and whole order, edit conflict, lock, sign-out, disabled-account check.
 - Security checks: no contact keys in stored rows, logs clean after the run, a staff account cannot reach manager routes, a disabled account is cut off at once.
 - Fix issues, mark M4 done. **Done:** the user accepts.
+- **Status: DONE (2026-12-15).** The user reported that T8 is complete and M4 is closed. Details of the staff run were not recorded here. The T7 follow-ups (wake-up measurements, branch protection on `main`, vendor terms and D14, `checksPass`, `X-Forwarded-For`) stay listed in the T7 notes; settle them in a later chore, not as M4 blockers.
 
 ## Out of M4
 Audit log (D20, revisit after T8), AI key, AI settings and SEO generation (M2, on the same shared model), public sign-up, billing, email delivery, SSO, Shopee bulk-upload template (Phase 2).

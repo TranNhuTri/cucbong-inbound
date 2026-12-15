@@ -23,11 +23,11 @@ Follows the roadmap in `PRD.md`. Each phase ends with a concrete, checkable resu
 7. Web (React + Vite): order list, order detail, settings, download Excel. Served by the server on one port.
 8. Acceptance on 1–2 more real orders.
 
-**State (Dec 11, 2026): M1 is done.** T1–T12 finished; the user ran the flow on real orders (Chrome, AI key, Excel) and accepted it. Next: M4 (multi-user and deploy), then M2.
+**State (Dec 15, 2026): M1 and M4 are done.** The hosted app (Render + Neon) is in use by the shop's staff; the extension is submitted to the Chrome Web Store (unlisted). Next: M2, now planned as an MCP server (below).
 
 **Done when:** a real order becomes an Excel file with sheets 1, 2, 4.
 
-## M4: Shared shop workspace and deploy (IN PROGRESS: T1-T4 done, T5 planned) — runs NEXT, before M2
+## M4: Shared shop workspace and deploy (DONE 2026-12-15)
 **Order:** the user wants Excel export released to the shop's staff before any AI feature, so M4 comes before M2 (IDs are kept). AI is out of M4 (no AI key or AI settings work, no translation: product names stay Chinese); M2 decides how the AI part works. SEO generation (M2) is not part of the release.
 **Scope:** invite-only accounts (manager/staff), one shared order list for the shop, per-user extension token, snapshot lock, image download by the extension into per-product folders, SQLite to Neon Postgres, deploy on Render (server + web) + Neon (DB), both free tiers. Task detail: `M4-MULTI-USER-DEPLOY.md` (T1-T8).
 1. Security rules and core schemas; data layer to Postgres with shared-workspace rules (TDD).
@@ -37,15 +37,16 @@ Follows the roadmap in `PRD.md`. Each phase ends with a concrete, checkable resu
 
 **Done when:** invited staff share one order list on the hosted app, export Excel and download images per product.
 
-## M2: SEO content (after M4)
-**Depends on M4:** runs on the hosted Postgres database and the shared shop workspace (no per-user data); new tables record who approved and when.
-**Scope:** E4 and sheet 3. Task detail and state: `M2-SEO-CONTENT.md` (T1–T8).
-1. AI settings (key stored in `settings` table, masked in UI).
-2. Vercel AI SDK: generate Vietnamese title/description per product. Draft and tune the SEO prompts here on real fixtures (moved from P0).
-3. Review UI: edit, approve, regenerate. Approved content is never overwritten.
-4. Sheet 3 in Excel.
+## M2: SEO content through an MCP server (NEXT, planned 2026-12-15)
+**Change of approach:** the service no longer calls an AI API itself. It exposes an MCP server; staff use their own AI client (Claude Desktop, Claude Code, or a connector) to read the products that need content, write the Vietnamese SEO text and save it as drafts. A human still reviews and approves in the web app. No AI key and no AI cost in the service. Translation of order info is out of M2 (product names stay Chinese, as in M4).
+**Depends on M4:** hosted Postgres, per-user accounts and hashed tokens.
+**Scope:** E4 and sheet 3. Task detail, decisions and risks: `M2-SEO-CONTENT.md` (T0-T8).
+1. Core schemas and `product_seo` table; prompt rules and automatic checks as pure code (TDD).
+2. MCP server on the same Hono app (`/mcp`, per-user revocable MCP token, least-privilege tools: read products, read guidelines, save drafts; no approve, no delete).
+3. Web: MCP token page and setup instructions, review UI (edit, approve, unapprove), sheet 3 in Excel.
+4. Real-order acceptance and prompt tuning.
 
-**Done when:** a 50-product order has all content approved and exported.
+**Done when:** a 50-product order has all content approved and exported in sheet 3.
 
 ## M3: Polish
 - Remaining Should stories.
