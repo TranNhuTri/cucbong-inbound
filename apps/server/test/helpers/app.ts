@@ -6,7 +6,6 @@ import { openDatabase } from "../../src/db/database";
 import { createRepository } from "../../src/db/repository";
 import { createSignInAttemptRepository } from "../../src/db/sign-in-attempt-repository";
 import { createSnapshotLockRepository } from "../../src/db/snapshot-lock-repository";
-import type { ImageFetcher } from "../../src/images/product-images";
 
 export const APP_ORIGIN = "https://inbound.example.com";
 
@@ -18,7 +17,6 @@ export interface Person {
 }
 
 interface HarnessOptions {
-  fetchImage?: ImageFetcher;
   webDir?: string;
   trustProxy?: boolean;
 }
@@ -38,7 +36,6 @@ export async function buildHarness(options: HarnessOptions = {}) {
     lock,
     attempts,
     config: { appOrigin: APP_ORIGIN, trustProxy: options.trustProxy ?? false },
-    fetchImage: options.fetchImage ?? (async () => null),
     ...(options.webDir ? { webDir: options.webDir } : {}),
     now: () => clock.now,
     log: (line) => logs.push(line),

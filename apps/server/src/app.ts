@@ -7,7 +7,6 @@ import type { AccountRepository } from "./db/account-repository";
 import type { Repository } from "./db/repository";
 import type { SignInAttemptRepository } from "./db/sign-in-attempt-repository";
 import type { SnapshotLockRepository } from "./db/snapshot-lock-repository";
-import type { ImageFetcher } from "./images/product-images";
 import { type AuthEnv } from "./middleware/auth";
 import { originGuard } from "./middleware/origin-guard";
 import { requestLog } from "./middleware/request-log";
@@ -26,8 +25,6 @@ export interface AppDeps {
   lock: SnapshotLockRepository;
   attempts: SignInAttemptRepository;
   config: Pick<ServerConfig, "appOrigin" | "trustProxy">;
-  // Downloads one product photo; tests pass a fake one. Goes away when the extension downloads the photos (T6).
-  fetchImage: ImageFetcher;
   // Folder with the built web app (apps/web/dist). Left out in tests and when the web app is not built.
   webDir?: string;
   // Tests set the clock and capture the log.
@@ -60,6 +57,8 @@ export function createApp(deps: AppDeps) {
   app.route("/api", snapshotLockRoutes(context));
 
   if (deps.webDir) {
+    // Unknown API paths must not fall through to the SPA.
+    app.get("/api/*", (c) => c.notFound());
     // serveStatic wants a path relative to the working folder.
     const root = relative(process.cwd(), deps.webDir) || ".";
     app.use("/*", serveStatic({ root }));

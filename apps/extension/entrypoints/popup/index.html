@@ -23,7 +23,9 @@
       #status { color: var(--ink-soft); margin-bottom: 8px; }
       #snapshot-status, #server-status { margin-bottom: 8px; }
       #server-status.bad { color: var(--danger); }
-      #image-status { margin-bottom: 8px; color: var(--ink-soft); }
+      #image-actions button { background: var(--brand); }
+      button:disabled { opacity: .55; cursor: default; }
+      #image-status { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; margin-bottom: 8px; color: var(--ink-soft); }
       #image-status.alert, #snapshot-status.alert { color: var(--danger); font-weight: 600; }
     </style>
   </head>
@@ -46,7 +48,6 @@
     <h2>Đơn hàng</h2>
     <div id="status"></div>
     <div id="snapshot-status"></div>
-    <div id="image-status" hidden></div>
     <div class="bar">
       <button id="snap-start">Nhập đơn</button>
       <button id="snap-resume" hidden>Tiếp tục</button>
@@ -54,6 +55,9 @@
       <button id="snap-stop" hidden>Dừng</button>
       <button id="refresh">Làm mới</button>
     </div>
+    <h2>Tải ảnh</h2>
+    <div class="bar" id="image-actions"></div>
+    <div id="image-status" role="status" hidden></div>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

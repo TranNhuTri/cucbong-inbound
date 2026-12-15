@@ -32,7 +32,7 @@ export default defineBackground(() => {
     },
     "captcha-detected": async (_req, tabId) => runner.onCaptcha(tabId),
     "job-tab-check": (_req, tabId) => runner.isJobTab(tabId),
-    "images-download": async (req) => downloadImages(req.entryId, req.scope),
+    "images-download": async (req) => downloadImages(req.target),
   };
 
   browser.runtime.onMessage.addListener((req: BackgroundRequest, sender, sendResponse) => {

@@ -1,7 +1,7 @@
 import type { OrderDetailResponse, OrderPriceItem } from "@cucbong/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
-import { ArrowLeft, Download, FileSpreadsheet, TriangleAlert } from "lucide-react";
+import { ArrowLeft, FileSpreadsheet, TriangleAlert } from "lucide-react";
 import { api } from "../api/client";
 import { hasCode } from "../api/errors";
 import { Badge } from "../components/ui/badge";
@@ -165,7 +165,6 @@ function LinesTable({ detail }: { detail: OrderDetailResponse }) {
           <Th>{head.quantity}</Th>
           <Th>{head.lineTotal}</Th>
           <Th>{head.snapshot}</Th>
-          <Th>{head.images}</Th>
         </tr>
       </thead>
       <tbody>
@@ -192,9 +191,6 @@ function LinesTable({ detail }: { detail: OrderDetailResponse }) {
               <Td>{line.quantity}</Td>
               <Td>{formatYuan(line.lineTotalFen)}</Td>
               <Td><Badge tone={snapshotStatus.get(line.productId) === "found" ? "success" : "neutral"}>{snapshotStatus.get(line.productId) === "found" ? text.snapshotFound : text.snapshotMissing}</Badge></Td>
-              <Td>
-                <Button variant="ghost" size="sm" asChild><a href={api.imagesUrl(order.orderId, line.productId)}><Download />{text.downloadImages}</a></Button>
-              </Td>
             </Tr>
           );
         })}

@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { imagePlanResponseSchema, ingestResponseSchema, orderDetailResponseSchema, orderListResponseSchema } from "@cucbong/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadOrderBody, loadSnapshotBody } from "../test/helpers/fixtures";
-import { readZip } from "../test/helpers/zip";
 import { APP_ORIGIN, buildHarness, type Harness, type Person } from "../test/helpers/app";
 import { parseOrder } from "./parsers/1688/order-parser";
 
@@ -172,39 +171,11 @@ describe("GET /api/orders/:id/export", () => {
   });
 });
 
-describe("GET /api/orders/:id/images.zip", () => {
-  async function withImages(fetchImage: (url: string) => Promise<Buffer | null>) {
-    h = await buildHarness({ fetchImage });
-    staff = await h.person("staff@example.com");
-    await post("order", loadOrderBody());
-  }
-
-  it("zips one numbered folder per product", async () => {
-    await withImages(async (url) => Buffer.from(url));
-    const response = await get("/api/orders/1000000000000000003/images.zip");
-    expect(response.status).toBe(200);
-    expect(response.headers.get("content-type")).toBe("application/zip");
-    expect(response.headers.get("content-disposition")).toContain("1688_1000000000000000003_images.zip");
-    const folders = new Set(readZip(Buffer.from(await response.arrayBuffer())).map((file) => file.path.split("/")[0]));
-    expect([...folders]).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
-  });
-
-  it("zips only the product asked for, in its own folder", async () => {
-    await withImages(async (url) => Buffer.from(url));
-    const detail = orderDetailResponseSchema.parse(await (await get("/api/orders/1000000000000000003")).json());
-    const productId = detail.order.lines[0]!.productId;
-    const response = await get(`/api/orders/1000000000000000003/images.zip?product=${productId}`);
-    const files = readZip(Buffer.from(await response.arrayBuffer()));
-    expect(files.length).toBeGreaterThan(0);
-    expect(new Set(files.map((file) => file.path.split("/")[0]))).toEqual(new Set(["1"]));
-  });
-
-  it("answers 404 for an unknown order or product, and 502 when nothing could be downloaded", async () => {
-    await withImages(async () => null);
-    expect((await get("/api/orders/nope/images.zip")).status).toBe(404);
-    expect((await get("/api/orders/1000000000000000003/images.zip?product=nope")).status).toBe(404);
-    expect((await get("/api/orders/1000000000000000003/images.zip")).status).toBe(502);
-  });
+it("does not serve image archives for an existing order", async () => {
+  await post("order", loadOrderBody());
+  const path = "/api/orders/1000000000000000003";
+  expect((await get(path)).status).toBe(200);
+  expect((await get(path + "/images.zip")).status).toBe(404);
 });
 
 describe("GET /api/orders/:id/image-plan", () => {
@@ -287,6 +258,7 @@ describe("serving the web app", () => {
     expect(await (await withWeb.app.request("/")).text()).toContain("web app");
     expect(await (await withWeb.app.request("/some/page")).text()).toContain("web app");
     expect((await withWeb.app.request("/api/health")).status).toBe(200);
+    expect((await withWeb.app.request("/api/orders/x/images.zip")).status).toBe(404);
     rmSync(webDir, { recursive: true });
   });
 });

@@ -107,9 +107,6 @@ export const api = {
     call(`/orders/${orderId}`, orderDetailResponseSchema, json("PATCH", { ...inputs, expectedVersion })),
   deleteOrder: (orderId: string): Promise<unknown> => call(`/orders/${orderId}`, z.unknown(), json("DELETE")),
   exportUrl: (orderId: string): string => `/api/orders/${orderId}/export`,
-  // A zip of the product photos: every product, or only one when productId is given.
-  imagesUrl: (orderId: string, productId?: string): string =>
-    `/api/orders/${orderId}/images.zip${productId === undefined ? "" : `?product=${encodeURIComponent(productId)}`}`,
   getSettings: (): Promise<SettingsResponse> => call("/settings", settingsResponseSchema),
   updateSettings: (update: UpdateSettingsRequest): Promise<SettingsResponse> => call("/settings", settingsResponseSchema, json("PUT", update)),
 };

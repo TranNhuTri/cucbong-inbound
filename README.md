@@ -83,7 +83,7 @@ You can also run one part: `pnpm --filter @cucbong/server dev`, `pnpm --filter @
 3. Click **Load unpacked** and select the output folder.
 4. Sign in to the web app, open **Cài đặt** and press **Ghép nối tiện ích**. The extension stores the token by itself and the page says "Đã ghép nối". If the page does not see the extension (it was loaded after the page), reload the page and press the button again. As a fallback, copy the token into the extension popup.
 5. Log in to 1688 in Chrome and open your paid orders page. The extension captures the orders and sends them to the server.
-6. **Images:** open a product's snapshot page (the link in the order's product list). A small panel "Cục Bông: tải ảnh" offers "Tải ảnh sản phẩm này" and "Tải ảnh cả đơn". One zip lands in the Downloads folder, with one numbered folder per product.
+6. **Images:** on the 1688 order detail page, choose "Tải ảnh cả đơn" in the bottom-right panel or the extension popup. On a product snapshot, both menus also offer "Tải ảnh sản phẩm này". Import the order first. The ZIP in Downloads has one numbered folder per product.
 
 The snapshot loop opens product snapshot tabs one at a time with a delay and stops on a captcha. Do not interfere with it while it runs. Only one person at a time can run it for the shop; the popup tells you who has it.
 
