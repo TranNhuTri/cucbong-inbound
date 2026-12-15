@@ -3,7 +3,7 @@
 Hosted setup from `docs/plan/M4-MULTI-USER-DEPLOY.md` (T7). Blueprint: `render.yaml`. Rules: `SECURITY.md`.
 Never paste a real connection string, password or token into a file, a commit, a PR or chat. Placeholders only.
 
-Items marked **(verify)** are expected behaviour from vendor docs that has not been checked on the real accounts yet. Check them during the first deploy and fix this file.
+Items marked **(verify)** are expected behaviour from vendor docs that has not been checked on the real accounts yet. The Neon items were checked on 2026-12-15 and are filled in; the Render items remain open.
 
 ## 1. First deploy
 
@@ -54,6 +54,11 @@ Build with the hosted address and load or publish it:
 VITE_SERVER_URL=https://<service>.onrender.com pnpm --filter @cucbong/extension build
 ```
 Output: `apps/extension/.output/chrome-mv3` (load unpacked), or zip it for the Chrome Web Store (unlisted). Each user then pairs it from the web app.
+
+Notes (2026-12-15):
+- The address saved by pairing (`chrome.storage`) wins over the build value. After rebuilding with a new `VITE_SERVER_URL`, re-pair from Settings, edit the server field in the popup, or remove and reload the extension. Make sure Chrome loads `.output/chrome-mv3`, not the `pnpm dev` build in `.output/chrome-mv3-dev` (defaults to localhost).
+- Chrome Web Store (unlisted): one-time developer fee, zip from `pnpm --filter @cucbong/extension exec wxt zip` with `VITE_SERVER_URL` set, version from `apps/extension/package.json`. The listing needs an English description, reasons for `storage`, `alarms`, `downloads` and the host permissions, at least one 1280x800 screenshot (JPEG or 24-bit PNG, no alpha, personal data masked) and a privacy policy URL.
+- The browser may flag a new `onrender.com` page as "deceptive" because it has a login form. Report it as a false positive to Google Safe Browsing; a custom domain avoids it long term.
 
 ## 2. Update and roll back
 - **Update:** merge a PR into `main` with CI green. Render deploys by itself. If the PR adds a migration (`apps/server/drizzle/`), run `db:migrate` (step 1.2.4) **before** merging when the migration only adds things, so the old code keeps working; the new code then finds its tables.
