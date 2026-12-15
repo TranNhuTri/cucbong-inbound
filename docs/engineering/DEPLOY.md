@@ -10,7 +10,7 @@ Items marked **(verify)** are expected behaviour from vendor docs that has not b
 ### 1.1 Neon (database)
 1. Create a project in the **Singapore** region (D12). Postgres 16 or newer.
 2. Create two roles in the Neon console (Roles): `cucbong_migrate` and `cucbong_app`. Use long generated passwords (`node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`, hex only so the URL stays valid). Keep them in a password manager.
-3. Create (or use) the database `cucbong` and make `cucbong_migrate` its owner **(verify the console option)**.
+3. Databases, Add database: name `cucbong`, owner `cucbong_migrate` (checked 2026-12-15, the console offers the owner dropdown). The default database `neondb` stays unused.
 4. In the Neon SQL editor, as the owner, run the same grants as `docker/postgres/init/01-roles.sh`:
    ```sql
    REVOKE ALL ON DATABASE cucbong FROM PUBLIC;
@@ -72,7 +72,7 @@ Output: `apps/extension/.output/chrome-mv3` (load unpacked), or zip it for the C
 
 ## 5. Data and backups (D13)
 - **No scheduled backup.** The exported Excel is the record. Orders can be re-imported from 1688; staff inputs not yet exported are lost if the database is lost.
-- **Neon restore window:** free plan about 6 hours of history **(verify in the console)**. For a recent mistake: Neon console, Restore, pick a time before the mistake. This rewinds the whole database, including other people's work since then, so tell the staff first.
+- **Neon restore window:** free plan about 6 hours of history (checked 2026-12-15: the Backup & Restore page says 6 hour history window). For a recent mistake: Neon console, Restore, pick a time before the mistake. This rewinds the whole database, including other people's work since then, so tell the staff first.
 - **Export often:** ask staff to export the Excel after finishing an order.
 
 ## 6. Limits and measurements
@@ -82,8 +82,8 @@ Fill in during the first deploy.
 | --- | --- | --- |
 | Render wake-up after 15 min idle | about 1 min | |
 | Neon first query after 5 min idle | a few seconds | |
-| Neon IP allowlist on free | none (D17) | |
-| Neon restore window on free | 6 h | |
+| Neon IP allowlist on free | none (D17) | None. Settings, Networking says the plan does not support IP allowlists (2026-12-15). |
+| Neon restore window on free | 6 h | 6 h (2026-12-15) |
 | Render real client IP header (`X-Forwarded-For`, last entry, `SECURITY.md`) | last entry is the client | |
 | Render free: preDeployCommand | not offered (migrations are manual) | |
 

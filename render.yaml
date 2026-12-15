@@ -11,7 +11,8 @@ services:
     # D19: deploy only after the CI checks of the commit on `main` pass.
     autoDeployTrigger: checksPass
     # Only the web app is built here. The extension is built on a developer machine (it needs VITE_SERVER_URL).
-    buildCommand: npm install -g pnpm@12 && pnpm install --frozen-lockfile && pnpm --filter @cucbong/web build
+    # The install skips apps/extension: its postinstall (`wxt prepare`) needs VITE_SERVER_URL and fails without it.
+    buildCommand: npm install -g pnpm@12 && pnpm install --frozen-lockfile --filter . --filter "@cucbong/server..." --filter "@cucbong/web..." && pnpm --filter @cucbong/web build
     # The server runs through tsx (a dev dependency, installed by the build above).
     # Production never migrates at start: migrations run by hand with the migration role (DEPLOY.md).
     startCommand: pnpm start
