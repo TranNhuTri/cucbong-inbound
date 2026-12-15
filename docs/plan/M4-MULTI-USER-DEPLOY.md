@@ -1,6 +1,6 @@
 # M4 detail: shared shop workspace and deploy
 
-Parent: `PLAN.md`. Runs before M2 (SEO): release Excel export to the shop's staff first. **Status (2026-12-15): T1-T6 done and merged to `main` (T6 = #16). T7 in progress: Neon and Render are deployed, migrations applied (user-run); extension Chrome Web Store (unlisted) submission being prepared. T8 not started.**
+Parent: `PLAN.md`. Runs before M2 (SEO): release Excel export to the shop's staff first. **Status (2026-12-15): T1-T6 done and merged to `main` (T6 = #16). T7 accepted by the user (2026-12-15): Neon and Render are deployed, migrations applied; the extension is submitted to the Chrome Web Store (unlisted) and waiting for Google's review. T8 not started.**
 **Revision 2:** (1) AI key and AI settings are out of M4, they are discussed and built in M2; (2) new section "Data security on the free platforms" with data minimization and new decisions D11-D14; (3) DB backups de-scoped (D13): the exported Excel is the shop's record, the DB is a working store; (4) user answers of 2026-12-14: D9, D11, D12, D14 confirmed; extra hardening D15-D19 added; the 1688 delivery contact is the forwarding warehouse's; no translation in M4 (product names stay Chinese); (5) user decision of 2026-12-14: the **audit log is dropped from M4** (D20), the snapshot lock stays.
 **Done when:** 2-3 invited staff sign in to the hosted web app, pair their Chrome extension, import the shop's 1688 orders, see the **same shared order list**, export Excel and download product images per product, on Render + Neon.
 
@@ -204,7 +204,8 @@ T1 ─▶ T2 ─▶ T3 ─▶ T4 ─▶ T5 ─▶ T6 ─▶ T7 ─▶ T8
 - Render page was flagged "deceptive" by the browser (new `onrender.com` subdomain with a login form). Remedy: Safe Browsing report, custom domain long term.
 - Chrome Web Store: the listing needs a $5 developer fee, a zip from `wxt zip`, English description, permission reasons (`storage`, `alarms`, `downloads`, host permissions), 1280x800 screenshots, privacy policy URL. The dev console cannot be scripted by Claude in Chrome; the user fills it by hand. Screenshots must mask personal data (name, phone, address).
 - Still open: confirm the first manager was created and the real URL works from a clean machine; measure Render wake-up and Neon first-query times (DEPLOY.md table) and tune extension timeouts; verify `checksPass` on push and real `X-Forwarded-For`; GitHub branch protection on `main` (D19); user reads Render and Neon terms (R10) and D14 decision; bump extension version to 0.1.0 and publish privacy policy page.
-- Manual acceptance of T7 stays pending until the user confirms.
+- **Manual acceptance (2026-12-15):** the user confirmed T7 is accepted. The extension was submitted to the Chrome Web Store (unlisted) and is waiting for Google's review. Items above not yet recorded as done (wake-up measurements, branch protection, vendor terms and D14, `checksPass` and `X-Forwarded-For` checks) stay as follow-ups to settle during T8.
+- Next: when the review passes, give the store link to the staff and start T8 (acceptance with real staff).
 
 ### T8. Acceptance with real staff
 - 2-3 staff: sign in, pair, import, snapshots, Excel (Chinese product names), image download per product and whole order, edit conflict, lock, sign-out, disabled-account check.
