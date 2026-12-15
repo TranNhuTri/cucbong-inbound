@@ -29,6 +29,7 @@ records across sessions. Keep credentials, personal data and chat transcripts ou
 - Local DB is Postgres in Docker: `pnpm db:up` (needs `.env` files, see README "Local database"); `pnpm db:reset` deletes all local data, only the user runs it. Tests still use in-memory PGlite.
 - Snapshot loop runs in the background service worker (queue in `chrome.storage`); content script only reports per-entry results.
 - Commit and push need user approval; commit messages end with the Co-Authored-By line.
+- Pull request title and description are in English, following `docs/engineering/PR-TEMPLATE.md`.
 - **New branch = always from up-to-date `main`:** `git checkout main && git pull --ff-only origin main`, then `git checkout -b <type>/<name>`. Never branch from another feature branch. Enforced by `.claude/hooks/branch-guard.mjs`; details in `docs/engineering/GIT-WORKFLOW.md`. If the hook blocks you, follow its message; do not bypass it.
 
 Read before implementing:
