@@ -14,5 +14,8 @@
 ## Enforcement
 `.claude/hooks/branch-guard.mjs` (PreToolUse on Bash/PowerShell) blocks `git checkout -b`, `git switch -c`, `git branch <name>` and `git worktree add -b` unless the current branch is `main` and equals `origin/main` after a fetch. One chained command (`git checkout main && git pull … && git checkout -b …`) is accepted.
 
+## Pull requests
+Title and description are in English and follow `PR-TEMPLATE.md`; the template is pre-filled from `.github/pull_request_template.md`.
+
 ## Commits and pushes
 Need user approval. Commit messages follow the repo's `type(scope): summary` style and end with the Co-Authored-By line.

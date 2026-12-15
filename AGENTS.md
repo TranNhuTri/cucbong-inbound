@@ -13,6 +13,7 @@ files under `docs/engineering/`:
 - `TESTING.md`
 - `CODING-GUIDELINES.md`
 - `GIT-WORKFLOW.md`
+- `PR-TEMPLATE.md` (when opening a pull request)
 
 Read the current milestone's relevant task, summary and decisions. Check
 `git status -sb` before editing. Preserve existing work. If progress records
