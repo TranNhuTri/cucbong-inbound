@@ -1,6 +1,6 @@
 # M4 detail: shared shop workspace and deploy
 
-Parent: `PLAN.md`. Runs before M2 (SEO): release Excel export to the shop's staff first. **Status (2026-12-14): T1-T4 done and merged to `main` (T4 = #12). The user tested T5 on a real order. T6 is ready for review. T7-T8 not started.**
+Parent: `PLAN.md`. Runs before M2 (SEO): release Excel export to the shop's staff first. **Status (2026-12-14): T1-T4 done and merged to `main` (T4 = #12). The user tested T5 on a real order. T6 merged (#16). T7 in progress (files written, nothing deployed yet). T8 not started.**
 **Revision 2:** (1) AI key and AI settings are out of M4, they are discussed and built in M2; (2) new section "Data security on the free platforms" with data minimization and new decisions D11-D14; (3) DB backups de-scoped (D13): the exported Excel is the shop's record, the DB is a working store; (4) user answers of 2026-12-14: D9, D11, D12, D14 confirmed; extra hardening D15-D19 added; the 1688 delivery contact is the forwarding warehouse's; no translation in M4 (product names stay Chinese); (5) user decision of 2026-12-14: the **audit log is dropped from M4** (D20), the snapshot lock stays.
 **Done when:** 2-3 invited staff sign in to the hosted web app, pair their Chrome extension, import the shop's 1688 orders, see the **same shared order list**, export Excel and download product images per product, on Render + Neon.
 
@@ -194,6 +194,13 @@ T1 ─▶ T2 ─▶ T3 ─▶ T4 ─▶ T5 ─▶ T6 ─▶ T7 ─▶ T8
 - Measure the real Render wake-up and Neon first-query times and tune extension timeouts.
 - **User reads and confirms** Render and Neon terms for business use, and the current free-plan restore window; re-read pricing; produce the D14 cost comparison; Chrome Web Store unlisted submission.
 - **Done:** the hosted URL works from a clean machine; the D14 decision is recorded.
+
+**T7 progress (2026-12-15, branch `feat/m4-t7-deploy`):**
+- Written: `render.yaml` (free web service, Singapore, `autoDeployTrigger: checksPass`, build = web app only, start = `pnpm start`, health `/api/health` which does not touch the DB) and `docs/engineering/DEPLOY.md` (first deploy, update/rollback, users, secrets, restore, limits and a table of values to measure).
+- Decisions: migrations are run by hand with the migration role from the owner's machine (Render free has no pre-deploy command, and the app role has no DDL); the first manager is created with `create-manager`; the extension is built on a developer machine with `VITE_SERVER_URL`.
+- Not verified yet (marked **(verify)** in DEPLOY.md): Neon role/owner steps in the console, IP allowlist, restore window, `checksPass` on push, real `X-Forwarded-For`, wake-up times.
+- Pending for the user: create the Neon and Render accounts, enter secrets in Render, read both vendors' terms, decide D14, Chrome Web Store submission, branch protection on `main`.
+- Next: user creates Neon + Render; deploy; fill the measurement table; tune extension timeouts.
 
 ### T8. Acceptance with real staff
 - 2-3 staff: sign in, pair, import, snapshots, Excel (Chinese product names), image download per product and whole order, edit conflict, lock, sign-out, disabled-account check.

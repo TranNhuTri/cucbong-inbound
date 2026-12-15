@@ -1,0 +1,31 @@
+# Render Blueprint: one free web service serves the API and the built web app (decision D5, M4 plan).
+# Secrets are NOT in this file: every `sync: false` value is typed in the Render dashboard (see docs/engineering/DEPLOY.md).
+services:
+  - type: web
+    name: cucbong-inbound
+    runtime: node
+    plan: free
+    # D12: same region as the Neon project. Change both together; never leave the default.
+    region: singapore
+    branch: main
+    # D19: deploy only after the CI checks of the commit on `main` pass.
+    autoDeployTrigger: checksPass
+    # Only the web app is built here. The extension is built on a developer machine (it needs VITE_SERVER_URL).
+    buildCommand: npm install -g pnpm@12 && pnpm install --frozen-lockfile && pnpm --filter @cucbong/web build
+    # The server runs through tsx (a dev dependency, installed by the build above).
+    # Production never migrates at start: migrations run by hand with the migration role (DEPLOY.md).
+    startCommand: pnpm start
+    # Does not touch the database, so the check never wakes Neon.
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Render's proxy sets the client IP header and the host to bind (0.0.0.0).
+      - key: TRUST_PROXY
+        value: "true"
+      # Neon connection string of the app role (cucbong_app), with ?sslmode=require. Never the migration role.
+      - key: DATABASE_URL
+        sync: false
+      # https://<service>.onrender.com (or the custom domain), no trailing slash. Only this origin may change data.
+      - key: APP_ORIGIN
+        sync: false
