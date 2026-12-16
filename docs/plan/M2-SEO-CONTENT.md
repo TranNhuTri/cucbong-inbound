@@ -33,7 +33,7 @@ Staff browser ──────────── web app (read, edit, export E
 | Task | State |
 | --- | --- |
 | T0 Spike: MCP over HTTP from real AI apps | Done 2026-12-16, **Summary waiting for user approval** (some measurements not recorded, see Summary) |
-| T1 Core schemas | Planned in detail and simplified to the MVP on 2026-12-16; tests not written yet (waits for the user to confirm the T1 open points) |
+| T1 Core schemas | Done 2026-12-16 (PR for review): tests written first, then schemas; core and full-repo tests, lint, typecheck and build pass. Waiting for the user's review of the PR |
 | T2 Database | Not started |
 | T3 Guidelines and checks | Not started |
 | T4 SEO service (tool logic) | Not started |
@@ -222,7 +222,13 @@ Vertical slice first: T0-T5 give "an AI client saves SEO name and description fo
 1. (Settled by the user: name 120, description 3,000, D7.)
 2. Last write wins when a person and the AI save the same product at once (no version column). OK for the MVP?
 
-- **Done:** schemas and tests approved by the user (tests first, then code); `pnpm --filter @cucbong/core test` and `typecheck` pass; the server and web still typecheck unchanged.
+- **Done (2026-12-16):** tests first (failing), then code. Result: `pnpm test` 57 files / 435 tests pass, `pnpm lint`, `pnpm typecheck` (core, extension, server, web) and `pnpm build` pass; server and web needed no change. The user asked to proceed without a separate test-approval round; the PR is the review.
+- **Differences from the plan above (what was actually built):**
+  - `mcp/limits.ts` also holds `MAX_SHOP_INFO_CHARS = 1000` and two request-size guards, `MAX_INPUT_NAME_CHARS = 1000` and `MAX_INPUT_DESCRIPTION_CHARS = 20000`. The tool input only guards request size; the exact 120 / 3000 limits are checked per item in T3/T4 and come back as `rejected` with a reason, so one long text does not fail the whole call (fault tolerance). Stored content (`seoContentSchema`) and the web update request enforce 120 / 3000 directly.
+  - New `seoContentViewSchema` (`api/seo.ts`) = content plus computed `warnings`; used by `orderDetailResponseSchema.seo` and by the new `updateSeoContentResponseSchema`, so the web gets warnings without importing server code.
+  - `users.ts` exports `userListItemSchema` (user plus optional `hasMcpToken`).
+  - `description_too_long` is a sixth warning code (description plus shop info block over 3,000).
+- **Pending for later tasks:** the checks, services and tables that fill these schemas (T2-T5); the `seo`, `shopInfoBlock` and `hasMcpToken` fields are optional until the server serves them.
 
 ### T2. Database (TDD for the rules)
 **Summary:** new tables `product_seo` (keyed by `productId`) and `mcp_tokens`; no change to `products`, so re-import cannot touch SEO content.
