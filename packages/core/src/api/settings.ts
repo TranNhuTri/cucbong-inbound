@@ -1,10 +1,13 @@
 import { z } from "zod";
+import { MAX_SHOP_INFO_CHARS } from "../mcp/limits";
 
 export const updateSettingsRequestSchema = z.object({
   aiKey: z.string().min(1).optional(),
   exchangeRate: z.number().positive().optional(),
   // Ratio: 0.3 means 30%.
   profitMargin: z.number().nonnegative().optional(),
+  // Text the code appends to every description when shown or exported (returns, colour note).
+  shopInfoBlock: z.string().max(MAX_SHOP_INFO_CHARS).optional(),
 });
 
 // The full AI key is never sent back; the UI only gets a short hint.
@@ -13,6 +16,7 @@ export const settingsResponseSchema = z.object({
   hasAiKey: z.boolean(),
   exchangeRate: z.number().positive(),
   profitMargin: z.number().nonnegative(),
+  shopInfoBlock: z.string().max(MAX_SHOP_INFO_CHARS).optional(),
 });
 
 export type UpdateSettingsRequest = z.infer<typeof updateSettingsRequestSchema>;

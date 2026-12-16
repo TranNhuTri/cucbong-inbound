@@ -18,7 +18,10 @@ export const inviteLinkResponseSchema = z.object({
   expiresAt: z.iso.datetime(),
 });
 
-export const userListResponseSchema = z.object({ users: z.array(userSchema) });
+// hasMcpToken lets the manager see who has an active MCP token.
+export const userListItemSchema = userSchema.extend({ hasMcpToken: z.boolean().optional() });
+
+export const userListResponseSchema = z.object({ users: z.array(userListItemSchema) });
 
 export type CreateUserRequest = z.infer<typeof createUserRequestSchema>;
 export type UpdateUserRequest = z.infer<typeof updateUserRequestSchema>;

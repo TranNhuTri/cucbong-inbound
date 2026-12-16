@@ -2,6 +2,7 @@ import { z } from "zod";
 import { moneySchema } from "../models/money";
 import { orderPriceItemSchema, orderSchema } from "../models/order";
 import { productSchema } from "../models/product";
+import { seoContentViewSchema } from "./seo";
 
 const userRefSchema = z.object({ userId: z.string().min(1), displayName: z.string().min(1) });
 
@@ -61,6 +62,8 @@ export const orderDetailResponseSchema = z.object({
   // Snapshot page on 1688 for each order line, by lineId.
   snapshotUrls: z.record(z.string(), z.string()).default({}),
   priceSummary: z.array(orderPriceItemSchema).default([]),
+  // SEO name and description by productId; a product without content has no entry.
+  seo: z.record(z.string(), seoContentViewSchema).optional(),
   meta: orderMetaSchema,
 });
 
