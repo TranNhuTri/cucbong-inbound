@@ -23,7 +23,7 @@ Follows the roadmap in `PRD.md`. Each phase ends with a concrete, checkable resu
 7. Web (React + Vite): order list, order detail, settings, download Excel. Served by the server on one port.
 8. Acceptance on 1–2 more real orders.
 
-**State (Dec 15, 2026): M1 and M4 are done.** The hosted app (Render + Neon) is in use by the shop's staff; the extension is submitted to the Chrome Web Store (unlisted). Next: M2, now planned as an MCP server (below). M2/T0 (MCP spike) is done on Dec 16, 2026; its Summary waits for the user's approval. O1 is closed (Pro plan, drafts do not track the author). T1 (core schemas) is planned in detail in the M2 plan.
+**State (Dec 15, 2026): M1 and M4 are done.** The hosted app (Render + Neon) is in use by the shop's staff; the extension is submitted to the Chrome Web Store (unlisted). Next: M2, now planned as an MCP server (below). M2/T0 (MCP spike) is done on Dec 16, 2026; its Summary waits for the user's approval. O1 is closed (Pro plan, drafts do not track the author). T1 (core schemas) is planned in the M2 plan; M2 is an MVP of two fields (SEO name, description).
 
 **Done when:** a real order becomes an Excel file with sheets 1, 2, 4.
 
@@ -38,15 +38,15 @@ Follows the roadmap in `PRD.md`. Each phase ends with a concrete, checkable resu
 **Done when:** invited staff share one order list on the hosted app, export Excel and download images per product.
 
 ## M2: SEO content through an MCP server (NEXT, planned 2026-12-15)
-**Change of approach:** the service no longer calls an AI API itself. It exposes an MCP server; staff use their own AI client (Claude Desktop, Claude Code, or a connector) to read the products that need content, write the Vietnamese SEO text and save it as drafts. A human still reviews and approves in the web app. No AI key and no AI cost in the service. Translation of order info is out of M2 (product names stay Chinese, as in M4).
+**Change of approach:** the service no longer calls an AI API itself. It exposes an MCP server; staff use their own AI client (Claude Desktop, Claude Code, or a connector) to read the products that need content, write the Vietnamese SEO text and save the SEO name and description. A human reads and edits them in the web app. No AI key and no AI cost in the service. Translation of order info is out of M2 (product names stay Chinese, as in M4).
 **Depends on M4:** hosted Postgres, per-user accounts and hashed tokens.
 **Scope:** E4 and sheet 3. Task detail, decisions and risks: `M2-SEO-CONTENT.md` (T0-T8).
 1. Core schemas and `product_seo` table; prompt rules and automatic checks as pure code (TDD).
-2. MCP server on the same Hono app (`/mcp`, per-user revocable MCP token, least-privilege tools: read products, read guidelines, save drafts; no approve, no delete).
-3. Web: MCP token page and setup instructions, review UI (edit, approve, unapprove), sheet 3 in Excel.
+2. MCP server on the same Hono app (`/mcp`, per-user revocable MCP token, least-privilege tools: read products, read guidelines, save SEO content; no delete).
+3. Web: MCP token page and setup instructions, SEO name and description edit UI, sheet 3 in Excel.
 4. Real-order acceptance and prompt tuning.
 
-**Done when:** a 50-product order has all content approved and exported in sheet 3.
+**Done when:** a 50-product order has an SEO name and description for every product, exported in sheet 3. MVP: no category, approval status, keywords or variant names (can be added later).
 
 ## M3: Polish
 - Remaining Should stories.
