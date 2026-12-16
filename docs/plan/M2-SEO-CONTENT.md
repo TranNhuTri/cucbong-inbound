@@ -4,7 +4,7 @@ Parent: `PLAN.md`. Scope: E4 (US-4.2, 4.3, 4.4; US-4.5 see D5) and Excel sheet 3
 **Done when:** a 50-product order has all content approved and exported in sheet 3.
 Out of M2: US-4.6 (dropped), US-4.7 (extension saves product pages), glossary US-2.3, translation of order info, Shopee bulk-upload template (phase 2).
 
-**Plan written 2026-12-15 (replaces the earlier "server calls the AI API" plan). Nothing is built yet. Decisions D1-D10 below wait for the user.**
+**Plan written 2026-12-15 (replaces the earlier "server calls the AI API" plan). Nothing is built yet. Decisions D1-D10 below wait for the user. MCP research update of 2026-12-16 is in its own section below; it changes the SDK choice and raises open question O1 (shared credential on claude.ai).**
 
 ## Approach
 The service does not call an AI model. It runs an **MCP server** (Model Context Protocol) next to the web API. A staff member connects their own AI client (Claude Desktop, Claude Code, or another MCP client) with a personal MCP token, then asks it, for example, "write SEO content for order 123". The client calls our tools to read the products, writes the Vietnamese text, and saves drafts through a tool. The review and approval stay in the web app, done by a human.
@@ -40,17 +40,65 @@ Staff browser ──────────── web app (review, approve, exp
 | T7 Excel sheet 3 | Not started |
 | T8 Real-order acceptance and prompt tuning | Not started |
 
+## Research update (2026-12-16): what the latest MCP docs change
+Sources were read on 2026-12-16 (links at the end). Items marked **[unverified]** come from a summary or a search snippet, not from the page text; T0 must confirm them.
+
+### 1. Protocol: spec 2026-07-28 is final and stateless
+- The spec `2026-07-28` was released on 2026-07-28 (final, not a release candidate). Streamable HTTP no longer has sessions: no `initialize` handshake and no `Mcp-Session-Id` header (SEP-2567, SEP-2575). Every request carries the protocol version and client capabilities in `_meta`. Any request can land on any instance. **This matches our "stateless `/mcp`" decision (D2) and now is the default behaviour, not a workaround.**
+- New in the spec that we must respect: servers MUST implement `server/discover`; every result has `resultType`; list results need `ttlMs` and `cacheScope` (SEP-2549); POST requests carry `Mcp-Method` and `Mcp-Name` headers (SEP-2243); `ping`, stream resumability and the HTTP GET stream are gone; HTTP+SSE transport is deprecated (SEP-2596). **The SDK handles these; we should not hand-write them.**
+- Backward compatibility with older clients (2025-06-18, 2025-11-25) is **not stated** in the pages read. The claude.ai connector docs still cite spec 2025-11-25. So the Claude apps may speak an older version: T0 must record which protocol version each app uses (new question Q6).
+- Authorization: Dynamic Client Registration (DCR) is deprecated in favour of Client ID Metadata Documents (CIMD); issuer checks (`iss`) were added. The pages say nothing about static Bearer tokens or API keys, so Bearer is outside the spec's auth flow but is still allowed by the apps (see section 3).
+
+### 2. SDK: use v2, not `@modelcontextprotocol/sdk` v1 [changes T0 and T5]
+- **v2 is the stable line** (released 2026-07-27, implements 2026-07-28). Latest seen on GitHub: `@modelcontextprotocol/server` 2.5.0 (2026-12-08). Packages: `@modelcontextprotocol/server`, `@modelcontextprotocol/hono`, `@modelcontextprotocol/client` (for our own tests), plus `/node`, `/express`, `/fastify`.
+- **v1 (`@modelcontextprotocol/sdk`, latest seen 1.32.2) is maintenance-only**, with bug and security fixes "for at least six months" after v2, so until about 2027-01-27. It implements 2025-11-25 and 2026-07-28 support is not planned. **Do not build M2 on v1**; keep it only as a comparison in T0.
+- `@hono/mcp` is no longer the documented Hono route (the SDK ships `@modelcontextprotocol/hono`). Its status is unknown [unverified]; T0 does not need to test it unless v2 fails.
+- Stateless pattern in v2 (from the SDK docs): `createMcpHandler(() => { const server = new McpServer({...}); server.registerTool(...); return server; })` creates a fresh server **per request**, mounted with `app.all('/mcp', c => handler.fetch(c.req.raw, ...))`. No transport object, no session id generator. Tools use `registerTool(name, { description, inputSchema: z.object({...}) }, handler)` and prompts use `registerPrompt`. Schemas use **Zod v4** (`import * as z from 'zod/v4'`).
+- `createMcpHonoApp()` adds JSON parsing and **Host/Origin validation, bound to 127.0.0.1 by default**. For Render we must pass `host: '0.0.0.0'` and `allowedHosts: [our Render hostname]`, or requests behind the proxy are rejected. This is part of Q5 (proxy). Note this validation is a different mechanism from our `/api/*` Origin check; T5 documents both.
+- `createMcpHandler` defaults to `legacy: 'stateless'`, which also serves 2025-era clients per request; `legacy: 'reject'` refuses them. **We keep the default**, so an app that still speaks an older version keeps working.
+- Our `packages/core` already uses Zod; check the version matches v4 before T1.
+
+### 3. Claude apps: what the docs say about Bearer headers [changes D3, D8 and T6]
+| Topic | Finding |
+| --- | --- |
+| claude.ai and Claude Desktop | **Same account-level connector config**; remote connectors are brokered by Anthropic's cloud, not by the user's machine. Local `claude_desktop_config.json` is a separate path for local servers only. So Desktop needs no separate remote test beyond confirming it sees the connector. |
+| Request headers | Available on Free, Pro, Max, Ultra, Team and Enterprise (docs wording). A search snippet said "beta, limited organizations" **[unverified, contradicts the docs]**; T0 checks on the real account. Up to **4 headers**. `Authorization` is an approved name; other names need Anthropic approval. The user types the full value, including `Bearer `. Values are stored encrypted and never shown again. |
+| **Shared credential** | Docs: on Team and Enterprise "everyone in the organization uses that credential" and "don't use it to identify the user... use OAuth instead". An Owner enters it once. On Pro/Max the individual adds their own. **So a per-user MCP token does not work on a Team claude.ai connector.** See O1 below. |
+| Cannot edit | A connector's authentication cannot be changed after adding; remove and re-add (matters for token rotation, put in T6 instructions). |
+| Network | Connection comes from Anthropic's cloud IPs, must be on **HTTPS port 443**. A URL ending in `/sse` selects the deprecated SSE transport; `/mcp` is fine. |
+| OAuth (if ever needed) | CIMD (recommended) or DCR; callback `https://claude.ai/api/mcp/auth_callback`; PKCE S256 required; discovery via `401` + `WWW-Authenticate ... resource_metadata`; endpoints time out after 10 s. `Authorization` cannot be set as a header on an OAuth connection. |
+| Claude Code header | `claude mcp add --transport http NAME URL --header "Authorization: Bearer TOKEN"` (short flags `-t`, `-H`); `add-json` takes `{"type":"http","url":...,"headers":{...}}` (`streamable-http` is an alias of `http`). Scopes: `local` (default), `project` (`.mcp.json`), `user`. `.mcp.json` supports `${VAR}` in `url` and `headers`, so a project file can hold the token as an env var instead of in git. |
+| Claude Code 401 | Summary says a configured `Authorization` header is kept and **not replaced by OAuth**, and a rejected header shows a failed connection **[unverified summary]**. This is the opposite of the earlier report that advertising OAuth makes it ignore the header; T0's OAuth test settles it. |
+| Claude Code limits | HTTP response timeout 60 s by default (raise with `MCP_TIMEOUT` or the server's `timeout`); no-progress idle timeout 5 min on HTTP; **default max output 25,000 tokens** (`MAX_MCP_OUTPUT_TOKENS`); text over 50,000 characters is saved to a file and replaced by a reference; a server can raise a tool's limit with `_meta["anthropic/maxResultSizeChars"]` up to 500,000. Warning at 10,000 tokens. Prompts appear as `/mcp__server__prompt`. Claude Code **v2.1.265+** tries HTTP then falls back to SSE. |
+| claude.ai limits | Tool timeout and result size are **not in the docs**: T0 measures them. |
+
+### 4. Consequences for the plan
+- **Cold start vs the 60 s response timeout.** Render free wakes in about 1 minute and Claude Code's HTTP response timeout is 60 s by default. The first call after sleep can fail on a timing edge. Mitigations to test in T0: staff open the web app first; the setup text sets a larger `timeout` for Claude Code; a paid Render plan (D14 of M4).
+- **Result size.** Keep each `get_order_products` result well under about 50,000 characters, and test sizes in T0 around both the 25,000-token and the 50,000-character thresholds of Claude Code (not only 5 to 100 KB).
+- **Single point to design: O1.** Decide how identity works if claude.ai only supports one shared header per connector:
+  - **A (simple):** each staff member adds their own connector with their own token (works on Free, Pro and Max, where the individual adds it; on Team/Enterprise only an Owner adds it, so every member would share one token).
+  - **B (shared token):** one shop token for the whole team; drafts record "MCP" as the author, not a person; revoking it cuts everyone off. Acceptable for a single-shop tool, but D8 (who saved what) is lost.
+  - **C (OAuth):** the only way to get per-user identity on a Team connector; costs a login and consent flow, CIMD or DCR support, and a token endpoint. Out of M2 unless the user wants it.
+  - Which plan the shop uses (Team or personal) decides this. T0 records the plan.
+
+### Sources read
+- MCP spec 2026-07-28 announcement: https://blog.modelcontextprotocol.io/posts/2026-07-28/ and changelog https://modelcontextprotocol.io/specification/2026-07-28/changelog
+- Claude custom connectors: https://claude.com/docs/connectors/custom/add-unlisted , https://claude.com/docs/connectors/building/authentication , https://support.claude.com/en/articles/11175166-custom-connectors
+- Claude Code MCP: https://code.claude.com/docs/en/mcp
+- TypeScript SDK: https://github.com/modelcontextprotocol/typescript-sdk , https://ts.sdk.modelcontextprotocol.io/v2/serving/hono.html
+- Not read: the 2026-07-28 spec transport and authorization pages (the exact backward-compatibility rules), npm metadata (all returned 403), Anthropic outbound IP list.
+
 ## Decisions to confirm before T1 (proposed answers)
 | # | Question | Proposal |
 | --- | --- | --- |
 | D1 | Category (stationery / hair accessories / gifts): who decides? | The staff member sets it per product in the web app (with "set for all" and a default of the last one used). The tools return an error "category not set" instead of letting the AI guess. |
 | D2 | Where does the MCP server run? | **Remote**: Streamable HTTP endpoint `/mcp` in the existing Hono app on Render, **stateless** (no MCP sessions, so a sleeping free instance and restarts do not break clients). Alternative: a small local stdio package that calls our REST API (no OAuth issue, but needs Node on every machine). T0 decides after a real test. |
-| D3 | Authentication | A new **MCP token** per user: shown once, stored as a SHA-256 hash, revocable, dies with a disabled user; sent as `Authorization: Bearer`. It is a different token type from the extension token, so each can be revoked alone. Clients that only accept OAuth (some browser connectors) are **not** supported in M2; OAuth is a later option. T0 checks which clients accept a bearer header. |
+| D3 | Authentication, and which AI apps are supported | **Decided (user, 2026-12-16): staff use Anthropic's Claude apps (claude.ai custom connector, Claude Desktop, Claude Code); research says all three accept a custom Bearer header, so M2 builds Bearer only.** Any other app that can send a custom header works at no extra cost but is not a target. **Bearer token** per user: shown once, stored as a SHA-256 hash, revocable, dies with a disabled user, sent as `Authorization: Bearer ...`. Vendor docs say claude.ai connectors have a "Request headers" field (the user types the full value, including the word `Bearer`) and Claude Code takes `--header`; **T0 must confirm both**. **OAuth is not part of M2**; it stays a fallback only if T0 shows one of the three apps cannot send the header, and would then sit behind the same token middleware so tools and permissions stay the same. The first version does **not** advertise OAuth metadata, because a report says Claude Code may then ignore the configured header (T0 checks this). **Update 2026-12-16:** the Claude Code docs summary says a configured `Authorization` header is kept, and claude.ai request headers are **one shared credential per connector** (org-wide on Team and Enterprise), so per-user tokens need OAuth there; see open question O1 in "Research update". |
 | D4 | Least privilege: which tools exist? | Read: `list_orders`, `get_order_products`, `get_seo_guidelines`. Write: `save_seo_drafts`. **No approve, unapprove, delete, user or settings tools.** Approval is human-only in the web app. Details in T5. |
 | D5 | Editable prompts per category (US-4.5) | Default guidelines per category are code constants served by `get_seo_guidelines` (tuned in T8). Editing them in Settings moves to M3. The shop info block (returns, colour note) **is** editable in M2 because the description ends with it, and code appends it, not the AI. |
 | D6 | Regenerate a draft | No history. `save_seo_drafts` replaces a **draft** only; an approved product is skipped and reported as `approved_skipped`; a human must "Unapprove" first. |
 | D7 | Max product-name length | Setting `seoNameMaxLength`, default 120; **the user verifies Shopee's current limit in Seller Center**. The check only warns, never cuts. |
-| D8 | Who may use MCP? | Any active user (manager or staff) with their own token. The manager sees in the users page which users have an active MCP token and can revoke it. Each saved draft records the user and the client name. |
+| D8 | Who may use MCP? | Any active user (manager or staff) with their own token. The manager sees in the users page which users have an active MCP token and can revoke it. Each saved draft records the user and the client name. **Depends on O1:** if the shop uses one shared claude.ai connector token, the draft author cannot be a person. |
 | D9 | Old AI code and packages | Remove `ai`, `@ai-sdk/anthropic`, the translator and the AI-key settings code in a separate chore PR after T5 (nothing in M4 uses them). Translation of order info is not planned; revisit later, possibly also through MCP. |
 | D10 | Rate and size limits | `/mcp` has its own rate limit per token; `save_seo_drafts` accepts at most 10 products per call and each text field has a length cap; request body capped. Tool results never exceed a set size (long attribute lists are cut with a note). |
 
@@ -75,11 +123,17 @@ Vertical slice first: T0-T5 give "an AI client saves drafts for one order". Then
 
 ## Tasks
 
-### T0. Spike: MCP over HTTP from a real client
-**Summary:** prove the transport and the auth before designing around it. Not TDD, throwaway code in a branch.
-- A minimal stateless `/mcp` route with one fake tool and a hard-coded bearer check, using the official TypeScript MCP SDK (`@modelcontextprotocol/sdk`, **verify the current package, version and Hono adapter**).
-- Try Claude Code and Claude Desktop (and any client the staff actually use) against the local server, then against Render. Record: which clients accept a custom `Authorization` header, whether a cold Render start (about 1 minute) makes the client time out or retry, behaviour behind Render's proxy, and the maximum tool-result size that works well.
-- Output: a **Summary** in this file (same style as `P0-SPIKE.md`) and a go/no-go on D2 and D3. If remote bearer fails on the clients that matter, fall back to the local stdio package.
+### T0. Spike: MCP over HTTP from real AI apps
+**Summary:** prove the transport and the auth before designing around it. Not TDD, throwaway code on a branch `spike/m2-t0-mcp` that is **not merged**; only the written summary is merged. No database and no real data. Reader-friendly version of this plan (Vietnamese): the review page shared with the user.
+- A minimal stateless `/mcp` route mounted outside `/api/*` (so the app's Origin check and CORS do not apply), with a throwaway Bearer token from an env var and three fake tools: `ping`, `big_result(kb)`, `slow(ms)`, plus one fake MCP prompt. Official TypeScript SDK **v2**: `@modelcontextprotocol/server` and `@modelcontextprotocol/hono` (2.5.0 seen on 2026-12-08), using `createMcpHandler` and `createMcpHonoApp` with `host: '0.0.0.0'` and `allowedHosts`. Compare once with v1 `@modelcontextprotocol/sdk` (1.32.2, maintenance only, no 2026-07-28 support) to record the difference; `@hono/mcp` only if v2 fails. **Verify v2 works with Hono 5 on Node 22 and behind Render's proxy.** See "Research update".
+- **Questions:** Q1 can Hono 5 serve stateless Streamable HTTP, with which package; Q2 which AI apps accept a custom Bearer header; Q3 what each app does on a Render cold start (about 1 minute); Q4 how large a tool result stays usable; Q5 what changes behind Render's proxy (including the Host/Origin validation of `createMcpHonoApp`); Q6 which MCP protocol version each Claude app speaks and whether it works with a 2026-07-28 server; Q7 whether claude.ai Request headers are really available on the user's plan (docs say all plans, a snippet says beta) and whether the header is one shared credential for the org (O1); Q8 whether a first call after cold start fits Claude Code's 60 s response timeout, and whether a larger `timeout` fixes it; result sizes around Claude Code's 25,000-token and 50,000-character thresholds.
+- **Test environments:** local (automatic script using the SDK's own client, then the AI apps), then a **temporary Render service** from the spike branch with no `DATABASE_URL` and only a throwaway `SPIKE_TOKEN` that the user enters in Render. The production service is not touched. Delete the temporary service after the run.
+- **AI app matrix (all three Claude apps are required):** MCP Inspector (neutral reference), **Claude Code** (`claude mcp add --transport http ... --header`; also try `add-json` with a `headers` object, since a report says `--header` failed in some versions), **claude.ai custom connector with Request headers** (it connects from Anthropic's cloud, so it can only be tested against the temporary Render service, not localhost; check whether the account plan or an organization admin is required), **Claude Desktop**. Record app version and date for each, and the Claude plan used (free, personal paid or team), because connector availability may depend on it.
+- **OAuth interaction test:** run the server once with no OAuth metadata (the default) and once with minimal OAuth discovery turned on, and record whether Claude Code and claude.ai still use the configured header. This decides whether tier 2 can be added later without breaking tier 1.
+- Also record: cold-start wait and retry behaviour (at least 2 runs after 15+ minutes asleep), the client timeout for `slow(30000/60000/90000)`, result size limits (5/20/50/100 KB), the token never appearing in Render logs, `/mcp` rejecting cookies, and bad requests failing cleanly.
+- Output: a **Summary** in this file (same style as `P0-SPIKE.md`): versions, a table of AI app by result with the working setup steps, measured values, go/no-go on D2 and D3, and what changes in T5 and T6. If remote Bearer fails on the apps that matter, the options are tier 2 (OAuth) or the local stdio package.
+- **Go rules:** claude.ai, Claude Desktop and Claude Code all work with Bearer over HTTPS and the cold start is survivable = go. An app needs a different setup but still accepts Bearer = go with setup notes per app (T6). One of the three accepts only OAuth = the user chooses between building OAuth and the stdio package.
+- Housekeeping: disk space on `C:` was almost full, so move the pnpm and npm caches to `D:` before installing; delete the temporary Render service, the throwaway token and the spike branch when the summary is approved.
 - **Done:** the user approves the summary.
 
 ### T1. Core schemas (TDD)
@@ -122,7 +176,7 @@ Vertical slice first: T0-T5 give "an AI client saves drafts for one order". Then
 
 ### T6. Web: token page and review UI
 **Summary:** not TDD (UI), typecheck, build and a manual run.
-- Settings: "Kết nối AI (MCP)": create or revoke my token (shown once), copy-paste setup snippets for each supported client, the one-line command to type in the AI client, and a warning not to share the token. Users page (manager): shows who has an active token, revoke button.
+- Settings: "Kết nối AI (MCP)": create or revoke my token (shown once), copy-paste setup steps for each supported AI app (at least claude.ai custom connector, Claude Code and Claude Desktop, plus any app T0 proves works; one short section per app, with the full header value including `Bearer`), the one-line command to type in the AI client, and a warning not to share the token. Users page (manager): shows who has an active token, revoke button.
 - Order detail "Nội dung SEO" section: instead of a generate button, a "Sao chép lệnh cho AI" button and a refresh (poll every few seconds while the section is open) so drafts appear when the AI saves them. A card per product: image, original name, category dropdown (+ "set for all"), editable name (live count vs max), description, keywords, Vietnamese variants, warnings, status badge, buttons Duyệt / Bỏ duyệt. No "regenerate" button: regenerating is done by asking the AI again.
 - Products with warnings first; "Duyệt tất cả sản phẩm không có cảnh báo" shortcut for the 50-product case.
 - Settings: name limit and shop info block.
@@ -157,7 +211,7 @@ Vertical slice first: T0-T5 give "an AI client saves drafts for one order". Then
 ## Risks
 | Risk | Plan |
 | --- | --- |
-| A client cannot send a bearer header or needs OAuth | T0 finds out first; fallback is the local stdio package; OAuth is a later option |
+| An AI app cannot send a Bearer header, or advertising OAuth makes an app ignore the header | T0 tests both on claude.ai and Claude Code first; OAuth is tier 2 behind the same middleware; the local stdio package is the other fallback |
 | Free Render sleeping makes the first MCP call fail or time out | Stateless server, T0 measures; tell staff to open the web app first or retry; paid plan is the D14 option from M4 |
 | Content quality varies by client and by how the staff phrase the request | The MCP prompt gives one standard command; guidelines and automatic checks are the same for everyone; human approval stays |
 | Prompt injection through 1688 text | Least-privilege tools, no approve tool, checks and human review (see Security notes) |
