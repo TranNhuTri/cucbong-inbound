@@ -121,6 +121,26 @@ export const extensionTokens = pgTable("extension_tokens", {
   revokedAt: isoTimestamp("revoked_at"),
 });
 
+// Same shape as extension_tokens, but a separate table: a token for the AI client (MCP) must never work for ingest.
+export const mcpTokens = pgTable("mcp_tokens", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: uuid("user_id").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
+  hint: text("hint").notNull(),
+  createdAt: timestampNow("created_at"),
+  lastUsedAt: isoTimestamp("last_used_at"),
+  revokedAt: isoTimestamp("revoked_at"),
+});
+
+// The two SEO attributes of a product, written by the AI client or edited by a person.
+// No foreign key to products: a re-import of an order must never reach this table.
+export const productSeo = pgTable("product_seo", {
+  productId: text("product_id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  createdAt: timestampNow("created_at"),
+  updatedAt: timestampNow("updated_at"),
+});
+
 // A single row (id = 1): the shop has one snapshot loop at a time.
 export const snapshotLock = pgTable(
   "snapshot_lock",

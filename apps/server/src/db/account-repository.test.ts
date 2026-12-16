@@ -165,3 +165,51 @@ describe("extension tokens", () => {
     expect(await accounts.findUserByExtensionToken("t1", minutes(4))).toBeUndefined();
   });
 });
+
+describe("MCP tokens", () => {
+  it("finds the user by token and records when it was used", async () => {
+    const user = await newUser();
+    await accounts.saveMcpToken({ tokenHash: "m1", userId: user.id, hint: "…abcd", now: t0 });
+    expect((await accounts.findUserByMcpToken("m1", minutes(3)))?.id).toBe(user.id);
+    expect(await accounts.getMcpTokenInfo(user.id)).toEqual({ hint: "…abcd", createdAt: "2026-12-14T08:00:00Z", lastUsedAt: "2026-12-14T08:03:00Z" });
+  });
+
+  it("never exposes the token hash in the info", async () => {
+    const user = await newUser();
+    await accounts.saveMcpToken({ tokenHash: "m1", userId: user.id, hint: "…abcd", now: t0 });
+    expect(Object.keys((await accounts.getMcpTokenInfo(user.id))!).sort()).toEqual(["createdAt", "hint", "lastUsedAt"]);
+  });
+
+  it("keeps one active token per user: a new one replaces the old", async () => {
+    const user = await newUser();
+    await accounts.saveMcpToken({ tokenHash: "m1", userId: user.id, hint: "…1111", now: t0 });
+    await accounts.saveMcpToken({ tokenHash: "m2", userId: user.id, hint: "…2222", now: minutes(1) });
+    expect(await accounts.findUserByMcpToken("m1", minutes(2))).toBeUndefined();
+    expect(await accounts.findUserByMcpToken("m2", minutes(2))).toBeDefined();
+  });
+
+  it("a revoked token finds no user", async () => {
+    const user = await newUser();
+    await accounts.saveMcpToken({ tokenHash: "m1", userId: user.id, hint: "…1111", now: t0 });
+    await accounts.revokeMcpToken(user.id, minutes(1));
+    expect(await accounts.findUserByMcpToken("m1", minutes(2))).toBeUndefined();
+    expect(await accounts.getMcpTokenInfo(user.id)).toBeUndefined();
+  });
+
+  it("disabling the user revokes the MCP token", async () => {
+    const user = await newUser();
+    await accounts.saveMcpToken({ tokenHash: "m1", userId: user.id, hint: "…1111", now: t0 });
+    await accounts.updateUser(user.id, { status: "disabled" }, minutes(1));
+    expect(await accounts.findUserByMcpToken("m1", minutes(2))).toBeUndefined();
+    await accounts.updateUser(user.id, { status: "active" }, minutes(3));
+    expect(await accounts.findUserByMcpToken("m1", minutes(4))).toBeUndefined();
+  });
+
+  it("an extension token is not accepted as an MCP token and the other way round", async () => {
+    const user = await newUser();
+    await accounts.saveExtensionToken({ tokenHash: "e1", userId: user.id, hint: "…e", now: t0 });
+    await accounts.saveMcpToken({ tokenHash: "m1", userId: user.id, hint: "…m", now: t0 });
+    expect(await accounts.findUserByMcpToken("e1", minutes(1))).toBeUndefined();
+    expect(await accounts.findUserByExtensionToken("m1", minutes(1))).toBeUndefined();
+  });
+});
