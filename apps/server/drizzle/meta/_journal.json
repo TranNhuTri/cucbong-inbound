@@ -8,6 +8,13 @@
       "when": 1797220587418,
       "tag": "0000_youthful_doomsday",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797412740234,
+      "tag": "0001_exotic_dreadnoughts",
+      "breakpoints": true
     }
   ]
 }

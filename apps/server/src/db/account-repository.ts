@@ -1,7 +1,7 @@
-import type { CreateUserRequest, ExtensionTokenInfo, UpdateUserRequest, User } from "@cucbong/core";
+import type { CreateUserRequest, ExtensionTokenInfo, McpTokenInfo, UpdateUserRequest, User } from "@cucbong/core";
 import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import type { Database } from "./database";
-import { extensionTokens, invites, sessions, users } from "./schema";
+import { extensionTokens, invites, mcpTokens, sessions, users } from "./schema";
 
 type UserRow = typeof users.$inferSelect;
 
@@ -17,7 +17,7 @@ function toUser(row: UserRow): User {
   };
 }
 
-// Users, sessions, invite links and extension tokens.
+// Users, sessions, invite links, extension tokens and MCP tokens.
 // Tokens and session ids arrive already hashed (SHA-256); this layer never sees a raw secret.
 export function createAccountRepository(db: Database) {
   async function getUser(id: string): Promise<User | undefined> {
@@ -48,7 +48,7 @@ export function createAccountRepository(db: Database) {
       return row ? { user: toUser(row), passwordHash: row.passwordHash } : undefined;
     },
 
-    // Disabling a user ends their sessions and revokes their extension token at once.
+    // Disabling a user ends their sessions and revokes their extension and MCP tokens at once.
     async updateUser(id: string, update: UpdateUserRequest, now: Date): Promise<User | undefined> {
       const [row] = await db.update(users).set(update).where(eq(users.id, id)).returning();
       if (!row) return undefined;
@@ -58,6 +58,10 @@ export function createAccountRepository(db: Database) {
           .update(extensionTokens)
           .set({ revokedAt: now.toISOString() })
           .where(and(eq(extensionTokens.userId, id), isNull(extensionTokens.revokedAt)));
+        await db
+          .update(mcpTokens)
+          .set({ revokedAt: now.toISOString() })
+          .where(and(eq(mcpTokens.userId, id), isNull(mcpTokens.revokedAt)));
       }
       return toUser(row);
     },
@@ -156,6 +160,39 @@ export function createAccountRepository(db: Database) {
         .update(extensionTokens)
         .set({ revokedAt: now.toISOString() })
         .where(and(eq(extensionTokens.userId, userId), isNull(extensionTokens.revokedAt)));
+    },
+
+    // One MCP token per user: a new one replaces the old.
+    async saveMcpToken(input: { tokenHash: string; userId: string; hint: string; now: Date }): Promise<void> {
+      const row = { tokenHash: input.tokenHash, hint: input.hint, createdAt: input.now.toISOString(), lastUsedAt: null, revokedAt: null };
+      await db
+        .insert(mcpTokens)
+        .values({ userId: input.userId, ...row })
+        .onConflictDoUpdate({ target: mcpTokens.userId, set: row });
+    },
+
+    async getMcpTokenInfo(userId: string): Promise<McpTokenInfo | undefined> {
+      const row = await db.query.mcpTokens.findFirst({ where: and(eq(mcpTokens.userId, userId), isNull(mcpTokens.revokedAt)) });
+      return row ? { hint: row.hint, createdAt: row.createdAt, lastUsedAt: row.lastUsedAt } : undefined;
+    },
+
+    // Used on every MCP request; a revoked token or a disabled user finds nothing.
+    async findUserByMcpToken(tokenHash: string, now: Date): Promise<User | undefined> {
+      const [found] = await db
+        .select({ user: users })
+        .from(mcpTokens)
+        .innerJoin(users, eq(users.id, mcpTokens.userId))
+        .where(and(eq(mcpTokens.tokenHash, tokenHash), isNull(mcpTokens.revokedAt), eq(users.status, "active")));
+      if (!found) return undefined;
+      await db.update(mcpTokens).set({ lastUsedAt: now.toISOString() }).where(eq(mcpTokens.tokenHash, tokenHash));
+      return toUser(found.user);
+    },
+
+    async revokeMcpToken(userId: string, now: Date): Promise<void> {
+      await db
+        .update(mcpTokens)
+        .set({ revokedAt: now.toISOString() })
+        .where(and(eq(mcpTokens.userId, userId), isNull(mcpTokens.revokedAt)));
     },
   };
 }
