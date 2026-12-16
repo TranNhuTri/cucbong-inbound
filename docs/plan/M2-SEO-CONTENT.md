@@ -4,7 +4,7 @@ Parent: `PLAN.md`. Scope: E4 (US-4.2, 4.3, 4.4; US-4.5 see D5) and Excel sheet 3
 **Done when:** a 50-product order has all content approved and exported in sheet 3.
 Out of M2: US-4.6 (dropped), US-4.7 (extension saves product pages), glossary US-2.3, translation of order info, Shopee bulk-upload template (phase 2).
 
-**Plan written 2026-12-15 (replaces the earlier "server calls the AI API" plan). Nothing is built yet. Decisions D1-D10 below wait for the user. MCP research update of 2026-12-16 is in its own section below; it changes the SDK choice and raises open question O1 (shared credential on claude.ai).**
+**Plan written 2026-12-15 (replaces the earlier "server calls the AI API" plan). Only the T0 spike is done; T1 is planned in detail. Decisions D1-D10 below wait for the user. MCP research update of 2026-12-16 is in its own section below; it changes the SDK choice and raises open question O1 (shared credential on claude.ai).**
 
 ## Approach
 The service does not call an AI model. It runs an **MCP server** (Model Context Protocol) next to the web API. A staff member connects their own AI client (Claude Desktop, Claude Code, or another MCP client) with a personal MCP token, then asks it, for example, "write SEO content for order 123". The client calls our tools to read the products, writes the Vietnamese text, and saves drafts through a tool. The review and approval stay in the web app, done by a human.
@@ -31,7 +31,7 @@ Staff browser ──────────── web app (review, approve, exp
 | Task | State |
 | --- | --- |
 | T0 Spike: MCP over HTTP from real AI apps | Done 2026-12-16, **Summary waiting for user approval** (some measurements not recorded, see Summary) |
-| T1 Core schemas | Not started |
+| T1 Core schemas | Planned in detail 2026-12-16; tests not written yet (waits for the user to confirm D1-D10 and the T1 plan) |
 | T2 Database | Not started |
 | T3 Guidelines and checks | Not started |
 | T4 SEO service (tool logic) | Not started |
@@ -80,6 +80,7 @@ Sources were read on 2026-12-16 (links at the end). Items marked **[unverified]*
   - **B (shared token):** one shop token for the whole team; drafts record "MCP" as the author, not a person; revoking it cuts everyone off. Acceptable for a single-shop tool, but D8 (who saved what) is lost.
   - **C (OAuth):** the only way to get per-user identity on a Team connector; costs a login and consent flow, CIMD or DCR support, and a token endpoint. Out of M2 unless the user wants it.
   - Which plan the shop uses (Team or personal) decides this. T0 records the plan.
+  - **O1 closed (user, 2026-12-16):** the shop uses the **Pro** plan (each person adds their own connector, so option A works) and authorship of drafts is not tracked. No OAuth, no shared-token workaround.
 
 ### Sources read
 - MCP spec 2026-07-28 announcement: https://blog.modelcontextprotocol.io/posts/2026-07-28/ and changelog https://modelcontextprotocol.io/specification/2026-07-28/changelog
@@ -98,7 +99,7 @@ Sources were read on 2026-12-16 (links at the end). Items marked **[unverified]*
 | D5 | Editable prompts per category (US-4.5) | Default guidelines per category are code constants served by `get_seo_guidelines` (tuned in T8). Editing them in Settings moves to M3. The shop info block (returns, colour note) **is** editable in M2 because the description ends with it, and code appends it, not the AI. |
 | D6 | Regenerate a draft | No history. `save_seo_drafts` replaces a **draft** only; an approved product is skipped and reported as `approved_skipped`; a human must "Unapprove" first. |
 | D7 | Max product-name length | Setting `seoNameMaxLength`, default 120; **the user verifies Shopee's current limit in Seller Center**. The check only warns, never cuts. |
-| D8 | Who may use MCP? | Any active user (manager or staff) with their own token. The manager sees in the users page which users have an active MCP token and can revoke it. Each saved draft records the user and the client name. **Depends on O1:** if the shop uses one shared claude.ai connector token, the draft author cannot be a person. |
+| D8 | Who may use MCP? | Any active user (manager or staff) with their own token. The manager sees in the users page which users have an active MCP token and can revoke it. **Decided (user, 2026-12-16): drafts do not record who or which client created them** (no `createdBy`, no `client`), so O1 no longer blocks anything. The token still identifies a user for access and revocation only. |
 | D9 | Old AI code and packages | Remove `ai`, `@ai-sdk/anthropic`, the translator and the AI-key settings code in a separate chore PR after T5 (nothing in M4 uses them). Translation of order info is not planned; revisit later, possibly also through MCP. |
 | D10 | Rate and size limits | `/mcp` has its own rate limit per token; `save_seo_drafts` accepts at most 10 products per call and each text field has a length cap; request body capped. Tool results never exceed a set size (long attribute lists are cut with a note). |
 
@@ -181,17 +182,53 @@ Vertical slice first: T0-T5 give "an AI client saves drafts for one order". Then
 - The temporary Render service and the throwaway `SPIKE_TOKEN`: **the user deletes them** (steps given in the conversation); not yet confirmed.
 
 ### T1. Core schemas (TDD)
-**Summary:** types live only in `packages/core`.
-- `models/seo-content.ts`: `SeoContent` = `{ productId, name, description, keywords[], variantNames[{ original, vi }], category, status: draft | approved, warnings[], createdBy, client, createdAt, updatedAt }`. `warnings` are codes (`contains_chinese`, `name_too_long`, `banned_word`, `bad_hashtags`, `missing_field`) so the web shows them in Vietnamese.
-- `models/seo-category.ts`: `stationery | hair_accessories | gifts`.
-- `mcp/`: input and output schemas of the four tools (Zod), reused by the MCP server and its tests.
-- `api/`: content update request (partial fields and `category`), approve/unapprove, MCP token create/info/revoke (token only in the created response), order detail gains `seo: Record<productId, SeoContent>`.
-- Settings gain `seoNameMaxLength` and `shopInfoBlock`. **No AI key or model setting.**
-- **Done:** schemas and tests approved by the user.
+**Summary:** types live only in `packages/core`. Pure Zod schemas plus their tests; **no server, web or database change**. Branch `feat/m2-t1-core-schemas`, one PR. Zod is `^4.6.7` in core, the same major the MCP SDK v2 uses (`zod/v4`), so the tool schemas can be shared.
+
+**Detailed plan (2026-12-16).** Files, in the order I will write them (test file first, each next to its source like the existing `api/*.test.ts`):
+
+| # | File | Contents |
+| --- | --- | --- |
+| 1 | `models/seo-category.ts` | `SEO_CATEGORIES = ["stationery", "hair_accessories", "gifts"]`, `seoCategorySchema`, type `SeoCategory`. |
+| 2 | `models/seo-content.ts` | `seoStatusSchema` (`draft` or `approved`); `seoWarningCodeSchema` (`contains_chinese`, `name_too_long`, `banned_word`, `bad_hashtags`, `missing_field`); `seoContentSchema` = `{ productId, name, description, keywords[], variantNames[{ original, vi }], category: SeoCategory or null, status, warnings[], version (int >= 1), approvedAt or null, createdAt, updatedAt }`. `description` is the **assembled** text (opening, bullets, hashtags, shop block). **No `createdBy` or `client` (D8).** |
+| 3 | `mcp/limits.ts` | Constants shared by schemas, service and tests (D10): `MAX_SAVE_ITEMS = 10`, `MAX_NAME_CHARS`, `MAX_OPENING_CHARS`, `MAX_BULLET_CHARS`, `MAX_BULLETS`, `MAX_HASHTAGS`, `MAX_KEYWORDS`, `MAX_VARIANTS`, `MAX_RESULT_CHARS = 45000` (under Claude Code's 50,000-character file-save threshold, T0). |
+| 4 | `mcp/tools.ts` | Input and output schemas of the four tools (below). |
+| 5 | `api/mcp-token.ts` | Same pattern as `extension-token.ts`: `mcpTokenCreatedSchema` (full token once) and `mcpTokenInfoSchema` (`z.strictObject`, so a full token can never ride along). |
+| 6 | `api/seo.ts` | Web API: `updateSeoContentRequestSchema` (partial `name`, `description`, `keywords`, `variantNames`, `category`, plus `expectedVersion`), `setCategoryRequestSchema` (`category`, `productIds[]`, used for "set for all"), `approveSeoRequestSchema` (`productIds[]`, min 1, used for single and bulk approve), `unapproveSeoRequestSchema`, `seoActionResponseSchema` (updated items). |
+| 7 | `api/settings.ts` (edit) | Adds `seoNameMaxLength` (int 20-500, default 120) and `shopInfoBlock` (string, max length) as **optional** fields in the request and the response. Optional now so the existing server and web keep compiling; T2/T4 wire and tighten them. The existing `aiKey` fields stay until the D9 chore PR. |
+| 8 | `api/responses.ts` (edit) | `orderDetailResponseSchema` gains optional `seo: Record<productId, SeoContent>` (optional for the same reason). |
+| 9 | `api/users.ts` (edit) | The user list item gains `hasMcpToken: boolean` (optional until T5) so the manager sees who has a token (D8). |
+| 10 | `index.ts` | Exports for all of the above. |
+
+**Tool schemas (item 4).** Content problems are **warnings**, not schema errors (T3 owns them); the schema only rejects what is structurally wrong or oversized.
+- `list_orders`: input `{ limit?: int 1-50, default 10 }`; output `{ orders: [{ orderId, paidAt, productCount, missingCount }] }`. No contact data.
+- `get_order_products`: input `{ orderId, onlyMissing?: boolean, default true }`; output `{ orderId, products: [{ productId, name, attributes[{ name, value }], variants[{ original, vi? }], category: SeoCategory or null }], truncated: boolean }`. `category: null` means "not set": the prompt tells the AI to skip it and ask the human (D1). `truncated` plus a note covers D10's cut lists.
+- `get_seo_guidelines`: input `{ category: SeoCategory }`; output `{ category, text, nameMaxLength }`. The shop info block is **not** in the text.
+- `save_seo_drafts`: input `{ orderId, items: [{ productId, name, opening, bullets[], hashtags[], keywords[], variantNames[{ original, vi }] }] }` with `items` 1 to 10 and every field capped by `limits.ts`; output `{ results: [{ productId, status: saved | approved_skipped | rejected, warnings[], reason? }] }`. `.strict()` on inputs so unknown fields (for example an attempt to pass `status: approved`) are refused.
+- A helper test asserts the four tool names are exactly `list_orders`, `get_order_products`, `get_seo_guidelines`, `save_seo_drafts` (no approve, no delete; D4).
+
+**Tests (TDD, written first, you approve them before any schema code).** One `*.test.ts` per file, in the style of `extension-token.test.ts`:
+- Category: accepts the three values, rejects others and empty.
+- SeoContent: accepts a valid draft and a valid approved item; rejects a bad status, an unknown warning code, version 0, a non-ISO date; **the object is strict, so extra keys such as `createdBy` or `client` are rejected** (D8).
+- Limits and save input: 10 items pass, 11 fail, 0 fail; name, opening and bullet over the cap fail; unknown field `status` fails; Chinese text is **accepted** by the schema (it becomes a warning later); hashtags 2 or 6 are accepted (warning later).
+- Get-products and list-orders: defaults applied; `limit` 0 and 51 fail; `category: null` accepted; an attribute with an empty name is rejected.
+- Token: created response carries the token; info rejects a `token` key (same as the extension token test).
+- Web API: partial update accepts one field, rejects an empty object and a missing `expectedVersion`; `approve` rejects an empty `productIds`; `category` must be one of the three.
+- Settings and responses: old payloads **without** the new fields still parse (backward compatibility); `seoNameMaxLength` rejects 5 and 501.
+- Exports: `index.ts` exposes every new schema (a smoke import test).
+
+**Not in T1:** database tables and migrations (T2), guideline text and checks (T3), service logic (T4), MCP server and routes (T5), UI (T6), Excel (T7), removing `aiKey` (D9 chore).
+
+**Open points for you (answer before I write the tests):**
+1. Optimistic locking: SeoContent has `version` and the web update needs `expectedVersion`, like order inputs, because the AI can save a draft while a person is editing. Alternative: last write wins. Proposal: keep `version`.
+2. `category: null` in `get_order_products` instead of an error, so one uncategorised product does not fail a whole batch (D1). Proposal: keep.
+3. Hard caps in `limits.ts` (numbers are proposals: name 300, opening 1,000, bullet 300 x up to 10, hashtags up to 10, keywords up to 30, variants up to 100). They are generous on purpose; Shopee's real limit (D7) is only a warning.
+4. D1-D10 other proposals are assumed accepted unless you say otherwise.
+
+- **Done:** schemas and tests approved by the user (tests first, then code); `pnpm --filter @cucbong/core test` and `typecheck` pass; the server and web still typecheck unchanged.
 
 ### T2. Database (TDD for the rules)
 **Summary:** new tables `product_seo` (keyed by `productId`) and `mcp_tokens`; no change to `products`, so re-import cannot touch SEO content.
-- `product_seo` columns: content fields (keywords and variant names as JSON), `category`, `status`, `warningsJson`, `createdBy`, `client`, `approvedBy`, `approvedAt`, timestamps.
+- `product_seo` columns: content fields (keywords and variant names as JSON), `category`, `status`, `warningsJson`, `version`, `approvedAt`, timestamps. No `createdBy` or `client` (D8).
 - `mcp_tokens`: same shape as extension tokens (hash only, `lastUsedAt`, `revokedAt`), one active token per user.
 - Migrations run by hand with the migration role (as in `DEPLOY.md`).
 - Repository rules, tested on an in-memory DB: saving a draft **never overwrites** `approved`; approve and unapprove record who and when; user edits keep `draft` unless approved; a second order with the same product finds the existing content (US-4.4); a revoked or disabled-user token fails.
@@ -206,7 +243,7 @@ Vertical slice first: T0-T5 give "an AI client saves drafts for one order". Then
 
 ### T4. SEO service (tool logic, no MCP types)
 **Summary:** plain service functions the MCP tools and the web routes both call, in `services/seo-service.ts`.
-- `getProductsNeedingSeo(orderId)`, `saveDrafts(orderId, items, actor)`, `approve`, `unapprove`, `updateContent`, `setCategory`.
+- `getProductsNeedingSeo(orderId)`, `saveDrafts(orderId, items)`, `approve`, `unapprove`, `updateContent`, `setCategory`.
 - `saveDrafts` validates, assembles the description, runs `checkSeoContent`, saves drafts, skips approved ones and returns a per-item result. A failing item does not stop the others (fault tolerance).
 - Tests use an in-memory DB: skips approved, flags Chinese text, caps at 10, one bad item does not stop the rest, a product not in the order is rejected.
 - **Done:** service tests green.

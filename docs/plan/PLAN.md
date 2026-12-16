@@ -23,7 +23,7 @@ Follows the roadmap in `PRD.md`. Each phase ends with a concrete, checkable resu
 7. Web (React + Vite): order list, order detail, settings, download Excel. Served by the server on one port.
 8. Acceptance on 1–2 more real orders.
 
-**State (Dec 15, 2026): M1 and M4 are done.** The hosted app (Render + Neon) is in use by the shop's staff; the extension is submitted to the Chrome Web Store (unlisted). Next: M2, now planned as an MCP server (below). M2/T0 (MCP spike) is done on Dec 16, 2026; its Summary waits for the user's approval.
+**State (Dec 15, 2026): M1 and M4 are done.** The hosted app (Render + Neon) is in use by the shop's staff; the extension is submitted to the Chrome Web Store (unlisted). Next: M2, now planned as an MCP server (below). M2/T0 (MCP spike) is done on Dec 16, 2026; its Summary waits for the user's approval. O1 is closed (Pro plan, drafts do not track the author). T1 (core schemas) is planned in detail in the M2 plan.
 
 **Done when:** a real order becomes an Excel file with sheets 1, 2, 4.
 
