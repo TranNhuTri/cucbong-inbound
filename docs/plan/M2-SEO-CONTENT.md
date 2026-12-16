@@ -30,7 +30,7 @@ Staff browser ──────────── web app (review, approve, exp
 ## Status
 | Task | State |
 | --- | --- |
-| T0 Spike: MCP over HTTP from a real client | Not started |
+| T0 Spike: MCP over HTTP from real AI apps | Done 2026-12-16, **Summary waiting for user approval** (some measurements not recorded, see Summary) |
 | T1 Core schemas | Not started |
 | T2 Database | Not started |
 | T3 Guidelines and checks | Not started |
@@ -92,8 +92,8 @@ Sources were read on 2026-12-16 (links at the end). Items marked **[unverified]*
 | # | Question | Proposal |
 | --- | --- | --- |
 | D1 | Category (stationery / hair accessories / gifts): who decides? | The staff member sets it per product in the web app (with "set for all" and a default of the last one used). The tools return an error "category not set" instead of letting the AI guess. |
-| D2 | Where does the MCP server run? | **Remote**: Streamable HTTP endpoint `/mcp` in the existing Hono app on Render, **stateless** (no MCP sessions, so a sleeping free instance and restarts do not break clients). Alternative: a small local stdio package that calls our REST API (no OAuth issue, but needs Node on every machine). T0 decides after a real test. |
-| D3 | Authentication, and which AI apps are supported | **Decided (user, 2026-12-16): staff use Anthropic's Claude apps (claude.ai custom connector, Claude Desktop, Claude Code); research says all three accept a custom Bearer header, so M2 builds Bearer only.** Any other app that can send a custom header works at no extra cost but is not a target. **Bearer token** per user: shown once, stored as a SHA-256 hash, revocable, dies with a disabled user, sent as `Authorization: Bearer ...`. Vendor docs say claude.ai connectors have a "Request headers" field (the user types the full value, including the word `Bearer`) and Claude Code takes `--header`; **T0 must confirm both**. **OAuth is not part of M2**; it stays a fallback only if T0 shows one of the three apps cannot send the header, and would then sit behind the same token middleware so tools and permissions stay the same. The first version does **not** advertise OAuth metadata, because a report says Claude Code may then ignore the configured header (T0 checks this). **Update 2026-12-16:** the Claude Code docs summary says a configured `Authorization` header is kept, and claude.ai request headers are **one shared credential per connector** (org-wide on Team and Enterprise), so per-user tokens need OAuth there; see open question O1 in "Research update". |
+| D2 | Where does the MCP server run? | **Remote**: Streamable HTTP endpoint `/mcp` in the existing Hono app on Render, **stateless** (no MCP sessions, so a sleeping free instance and restarts do not break clients). Alternative: a small local stdio package that calls our REST API (no OAuth issue, but needs Node on every machine). T0 decides after a real test. **T0 result (2026-12-16):** remote and stateless works with SDK v2 on Hono 5 and was accepted by Claude Code, claude.ai and Claude Desktop in the user's manual test; provisional go, waiting for the user to approve the T0 Summary. |
+| D3 | Authentication, and which AI apps are supported | **Decided (user, 2026-12-16): staff use Anthropic's Claude apps (claude.ai custom connector, Claude Desktop, Claude Code); research says all three accept a custom Bearer header, so M2 builds Bearer only.** Any other app that can send a custom header works at no extra cost but is not a target. **Bearer token** per user: shown once, stored as a SHA-256 hash, revocable, dies with a disabled user, sent as `Authorization: Bearer ...`. Vendor docs say claude.ai connectors have a "Request headers" field (the user types the full value, including the word `Bearer`) and Claude Code takes `--header`; **T0 must confirm both**. **OAuth is not part of M2**; it stays a fallback only if T0 shows one of the three apps cannot send the header, and would then sit behind the same token middleware so tools and permissions stay the same. The first version does **not** advertise OAuth metadata, because a report says Claude Code may then ignore the configured header (T0 checks this). **Update 2026-12-16:** the Claude Code docs summary says a configured `Authorization` header is kept, and claude.ai request headers are **one shared credential per connector** (org-wide on Team and Enterprise), so per-user tokens need OAuth there; see open question O1 in "Research update". **T0 result (2026-12-16):** the Bearer header worked from the three Claude apps in the user's manual test, and Claude Code kept using it; provisional go for Bearer only, OAuth stays out of M2. Whether OAuth discovery makes an app ignore the header was **not recorded**. O1 stays open. |
 | D4 | Least privilege: which tools exist? | Read: `list_orders`, `get_order_products`, `get_seo_guidelines`. Write: `save_seo_drafts`. **No approve, unapprove, delete, user or settings tools.** Approval is human-only in the web app. Details in T5. |
 | D5 | Editable prompts per category (US-4.5) | Default guidelines per category are code constants served by `get_seo_guidelines` (tuned in T8). Editing them in Settings moves to M3. The shop info block (returns, colour note) **is** editable in M2 because the description ends with it, and code appends it, not the AI. |
 | D6 | Regenerate a draft | No history. `save_seo_drafts` replaces a **draft** only; an approved product is skipped and reported as `approved_skipped`; a human must "Unapprove" first. |
@@ -135,6 +135,50 @@ Vertical slice first: T0-T5 give "an AI client saves drafts for one order". Then
 - **Go rules:** claude.ai, Claude Desktop and Claude Code all work with Bearer over HTTPS and the cold start is survivable = go. An app needs a different setup but still accepts Bearer = go with setup notes per app (T6). One of the three accepts only OAuth = the user chooses between building OAuth and the stdio package.
 - Housekeeping: disk space on `C:` was almost full, so move the pnpm and npm caches to `D:` before installing; delete the temporary Render service, the throwaway token and the spike branch when the summary is approved.
 - **Done:** the user approves the summary.
+
+#### T0 Summary (2026-12-16)
+**State:** spike run finished. The Summary below waits for the user's approval; it records only what was measured or reported. Gaps are listed explicitly.
+
+**Setup that was tested**
+| Item | Value |
+| --- | --- |
+| Runtime and libs | Node 22.14, pnpm 12.28, Hono 5.0.1, `@hono/node-server` 2.1.11, `@modelcontextprotocol/server` 2.5.0, `@modelcontextprotocol/hono` 2.0.2, `@modelcontextprotocol/client` 2.5.0 (tests only), zod 4.6.7 |
+| Apps | Claude Code 2.1.348 (version checked by Claude), claude.ai custom connector and Claude Desktop (versions and plan **not recorded**) |
+| Where | Local, then a temporary Render free web service in Singapore, branch `spike/m2-t0-mcp`, no database |
+| Render settings | Build `npm install -g pnpm@12 && pnpm install --frozen-lockfile --filter . --filter "@cucbong/spike-mcp..."`, start `pnpm --filter @cucbong/spike-mcp start`, env `NODE_VERSION=22`, `HOST=0.0.0.0`, `SPIKE_TOKEN`, health check path empty |
+| Server shape | `createMcpHandler(() => buildServer())` (a fresh `McpServer` per request), `createMcpHonoApp`, a Bearer middleware in front, `app.all('/mcp', c => handler.fetch(c.req.raw, { parsedBody }))`, outside `/api/*` |
+
+**Results**
+| # | Question | Result |
+| --- | --- | --- |
+| Q1 | Can Hono 5 on Node 22 serve stateless Streamable HTTP, with which package? | **Yes, with SDK v2** (`@modelcontextprotocol/server` + `@modelcontextprotocol/hono`). pnpm warns that `@modelcontextprotocol/hono` 2.0.2 wants `hono ^4.11.4`; it ran fine on Hono 5.0.1 in every test. `@hono/mcp` and SDK v1 were **not tried** (v2 worked, so no need). |
+| Local tests (SDK client, both eras) | `ping`, `big_result` 5/20/50/100 KB (all intact), `slow`, prompt list and get, invalid input rejected: **all passed** for a 2025-era client (`2025-11-25`) and a client pinned to `2026-07-28`. |
+| Bad requests (local) | No token, wrong token, token without `Bearer ` and cookie-only all give **401**; invalid JSON and wrong JSON-RPC shape give 400; GET and DELETE give 405; a 5 MiB body gives 413; the server stayed healthy. |
+| Log hygiene (local) | The log held no token and no `Bearer` (ids, method names, protocol, user agent and timing only). Render log check: **not recorded**. |
+| Q5 | What changes behind the proxy? | `createMcpHonoApp` validates the `Host` header (403 `Invalid Host` for an unlisted host) and the check **also covers `/health`**. The spike used `HOST=0.0.0.0` with no `ALLOWED_HOSTS` on Render; the allowed-host run on Render was **not recorded**. Locally an unlisted Host got 403 and a listed one 200. |
+| Q6 | Which protocol version does each app speak? | **Claude Code 2.1.348 speaks `2026-07-28`** (server log `proto=2026-07-28`). claude.ai and Claude Desktop: **not recorded**. |
+| Q2 | Which apps accept a custom Bearer header? | **User reported (2026-12-16) that the manual tests passed on Render for Claude Code, claude.ai and Claude Desktop with the Bearer header**, including the prompt. Exact setup details per app were not recorded; the setup steps used are in "Setup steps to reuse" below. |
+| Prompts | | Claude Code lists the prompt as `/mcp__<server>__<prompt>` (double underscores, here `/mcp__spike__spike_hello`); typing `/` shows `/<server>:<prompt> (MCP)`. claude.ai attaches prompts from the **+** menu, "Add from <connector>" (taken from third-party documentation; the user's test was reported as passing). |
+
+**Not recorded (decide: measure now, or accept and re-measure in T8)**
+- Cold start: wait time and retry behaviour per app after 15+ minutes asleep (Q3), and whether the first call fits Claude Code's 60 s response timeout.
+- `slow(30000/60000/90000)` timeout per app.
+- Result-size limits per app (only the SDK client was measured, up to 100 KB).
+- Claude plan, whether claude.ai "Request headers" is beta, its exact label, and whether `Authorization` was accepted without approval (Q7).
+- OAuth discovery run (does an app still use the header when the server advertises OAuth?).
+- Claude Desktop and claude.ai protocol versions, and the Render log check for the token.
+
+**Go / no-go (provisional, waiting for the user's approval)**
+- **D2: go.** Remote, stateless `/mcp` in the Hono app on Render works with SDK v2.
+- **D3: go with Bearer only.** All three apps accepted the header in the user's test. OAuth stays out of M2. **O1 (shared claude.ai credential) is not settled**: it depends on the Claude plan, which was not recorded.
+
+**What changes in T5 and T6**
+- T5: use SDK v2 (`@modelcontextprotocol/server`, `@modelcontextprotocol/hono`), not v1 and not `@hono/mcp`. Build the server per request from a factory. Put the Bearer check **before** body parsing. Use Host validation (`hostHeaderValidation`) only on `/mcp` instead of `createMcpHonoApp` over the whole app, so `/api/health` is not affected, and test it behind Render. Keep OAuth metadata off. Keep the default `legacy: 'stateless'` so older clients still work. Log ids and method names only (this format worked). Keep each tool result well under Claude Code's 50,000-character file threshold.
+- T6: setup text per app. Claude Code: `claude mcp add --transport http <name> <url> --header "Authorization: Bearer <token>"`, prompt `/mcp__<name>__write_seo_for_order`. claude.ai: Add custom connector, Request headers `Authorization` = `Bearer <token>`, prompts from the **+** menu. A connector cannot be edited, so rotating a token means removing and adding the connector again. Warn that the first call after sleep can be slow.
+
+**Cleanup (2026-12-16)**
+- Spike code lived in commits `5d76879` and `c3f955a` on `spike/m2-t0-mcp`; the branch is deleted locally and on GitHub (recoverable only from a local reflog).
+- The temporary Render service and the throwaway `SPIKE_TOKEN`: **the user deletes them** (steps given in the conversation); not yet confirmed.
 
 ### T1. Core schemas (TDD)
 **Summary:** types live only in `packages/core`.
