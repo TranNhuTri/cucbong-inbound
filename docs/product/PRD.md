@@ -117,10 +117,10 @@ Phase 1 has 6 epics with 23 user stories. Must = required for MVP; Should = do i
 | ID | As the shop owner, I want… | Acceptance criteria | Priority |
 | --- | --- | --- | --- |
 | US-4.1 | The tool to fetch each product's name, attribute table and variants from the order's snapshot page (交易快照), i.e. the exact product version at purchase time. No description is fetched | The snapshot page is rendered by JavaScript (data comes from a signed mtop API), so the extension opens each link in a real tab and the network hook captures the page's own response; it never calls the API itself. One snapshot per distinct product ID, not per line (a 32-line order had 9 products); the snapshot only holds the variant of the line opened, so all variants come from the order API. Sequential with configurable delay (default 2–3 s, finalized after spike); on captcha stop, user verifies and clicks Continue; on snapshot error or missing data fall back to the live product page; failed products are flagged and retryable | Must |
-| US-4.2 | AI to generate Vietnamese Shopee-SEO product name, description, keywords and variant names | Meets the rules in "AI requirements"; runs a whole 50-product order in one go with a progress bar | Must |
-| US-4.3 | To view, edit, regenerate and approve each product's content | Each product has status Draft / Approved; regenerate never touches approved products; products with warnings shown first | Must |
+| US-4.2 | AI to generate a Vietnamese Shopee-SEO product name and description (MVP; keywords and variant names later) | Meets the rules in "AI requirements"; runs a whole 50-product order in one go with a progress bar | Must |
+| US-4.3 | To view, edit and regenerate each product's content | MVP (2026-12-16): no Draft / Approved status; content that exists is not overwritten unless the AI is told to; products with warnings shown first | Must |
 | US-4.4 | Previously imported products to reuse approved content | Identified by 1688 product ID; AI not called again unless the user asks | Must |
-| US-4.5 | To customize prompts and keyword sets per category | 3 default prompts (stationery, hair accessories, gifts); editable in Settings | Should |
+| US-4.5 | To customize prompts and keyword sets per category | Deferred (MVP has one guideline, no category field); editable in Settings later | Deferred |
 | US-4.6 | ~~To read text inside description images~~ | **Dropped** (P0 decision): the description is not fetched, so there is nothing to read. Revisit in a later phase if generated descriptions are too thin | Dropped |
 | US-4.7 | The extension to save product info whenever I view a product page in Chrome | Only if snapshots often lack data in practice; stored by product ID; must not slow the page | Could |
 
@@ -149,7 +149,7 @@ Three entities: Order (1) has many Order lines (n); each Order line points to a 
 | --- | --- | --- |
 | Order (from order API) | Order ID, order date, payment date, seller name (original + translated), status, goods total, China domestic shipping, discount (`allPromotionFee`, not `discount`), total paid (CNY), domestic tracking number | Exchange rate, warehouse shipping cost (VND), weight (kg), notes |
 | Order line (from order API) | 1688 product ID, SKU ID, product link (built from product ID), entry ID (`orderEntries[].id`, used to build the **snapshot link**), thumbnail, name (original), variant (original), unit price, quantity, line total (CNY) | Translated name and variant, allocated fee, landed cost per unit (VND), suggested price |
-| Product (from snapshot page) | 1688 product ID, original name, original attribute table, original variant list, price tiers, category, snapshot images, source (snapshot or live page). No original description | Category, SEO name, SEO description, keywords, Vietnamese variant names, status (Draft / Approved), content creation date |
+| Product (from snapshot page) | 1688 product ID, original name, original attribute table, original variant list, price tiers, category, snapshot images, source (snapshot or live page). No original description | SEO name, SEO description (MVP). Later: keywords, Vietnamese variant names, status |
 
 ### Excel output structure
 
@@ -157,7 +157,7 @@ Three entities: Order (1) has many Order lines (n); each Order line points to a 
 | --- | --- | --- |
 | 1. Orders | Order | Translated order info, exchange rate, CNY and VND totals; **yellow manual input cells**: warehouse fee, weight |
 | 2. Line items | Order line | Image, original and translated name, variant, unit price, quantity, line total; allocated fee, landed cost per unit, suggested price — computed with **Excel formulas** referencing sheet 1 |
-| 3. Shopee content | Product | Product ID, 1688 link, category, SEO name, SEO description, keywords, Vietnamese variants, status |
+| 3. Shopee content | Product | Product ID, 1688 link, SEO name, SEO description (MVP) |
 | 4. Parameters | — | Exchange rate, margin multiplier, allocation method; changing them recalculates the whole file |
 
 Because of the formulas, the owner only opens the file when goods arrive, fills shipping cost and weight into the yellow cells, and line landed costs update automatically.
@@ -176,9 +176,9 @@ Two separate AI tasks: literal translation of order info (cheap, fast), and rewr
 
 |  | Translate order info | Write Shopee SEO content |
 | --- | --- | --- |
-| Input | Seller name, status, product names and variants | Original name, attribute table, variants, category (no original description) |
-| Method | Literal translation, glossary first; whole order in one call | Rewrite using the category prompt, a few products per call |
-| Output | Vietnamese text per field | Fixed JSON: SEO name, description, keywords, Vietnamese variants |
+| Input | Seller name, status, product names and variants | Original name, attribute table, variants (no original description, no category) |
+| Method | Literal translation, glossary first; whole order in one call | Rewrite using the shop guideline, a few products per call |
+| Output | Vietnamese text per field | SEO name and description (MVP) |
 
 ### Product name rules
 
@@ -226,7 +226,7 @@ The PRD does not fix a provider. Requirements: provider and model switchable in 
 | Captcha when opening many snapshot tabs in a row | Cannot get product specs | Snapshots live in the transaction area, expected to be less protected than product pages (to verify by hand in P0); delay; stop for user verification; fall back to live product page |
 | Snapshot missing fields (attributes, variants) | AI lacks facts | Supplement from live product page; if frequent, build US-4.7 |
 | Generated description is thin because it relies on specs only | Poor, generic SEO content | Accepted for now; improve prompts and add sources in later phases |
-| AI invents specs | Wrong info, customer complaints | Prompt forbids inventing; manual approval required before export |
+| AI invents specs | Wrong info, customer complaints | Prompt forbids inventing; a person reads the content before using it |
 
 ## Open questions
 
@@ -243,7 +243,7 @@ The PRD does not fix a provider. Requirements: provider and model switchable in 
 - [x] Snapshot pages need JavaScript (client-rendered, redirect to `air.1688.com/app/ctf-page/trade-migration/offer-snapshot.html`, data from `mtop.1688.mtopordersnapshotservice.view`). The server cannot fetch the HTML; use a real tab.
 - [x] Snapshots contain product name, attribute list (`featureAttribute`), variants (`specInfoModel`), price tiers, category, images. The description (`detail`) exists but is intentionally ignored.
 - [x] Order API money values are in fen (1/100 CNY): divide by 100. Order discount is `allPromotionFee`; `sumPayment = sumProductPayment + carriage − allPromotionFee`. The order API has no product-page link; build it from `sourceId` (format unverified).
-- [ ] Snapshot `categoryList` has IDs only, no names: decide how the category is chosen (user picks, or inferred).
+- [x] Snapshot `categoryList` has IDs only, no names: **resolved (M2, 2026-12-16): no category field; the AI infers the product type from name and specs.**
 - [ ] Safe delay when opening ~50 snapshots in a row, and captcha behavior (manual test by the user).
 - [ ] How long snapshots of old orders remain accessible.
 - [x] Domestic tracking number: `model.logistics.billNo` in the Chinese order API (confirmed on a shipped order). Multi-parcel orders still unchecked.
