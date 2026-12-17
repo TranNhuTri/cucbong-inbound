@@ -34,8 +34,8 @@ Staff browser ──────────── web app (read, edit, export E
 | --- | --- |
 | T0 Spike: MCP over HTTP from real AI apps | Done 2026-12-16, **Summary waiting for user approval** (some measurements not recorded, see Summary) |
 | T1 Core schemas | Done 2026-12-16 (PR for review): tests written first, then schemas; core and full-repo tests, lint, typecheck and build pass. Waiting for the user's review of the PR |
-| T2 Database | Done 2026-12-16 (PR for review): tests first, then tables and repositories; migration `0001` generated, **not yet run on Neon** (you run it before merging, see below) |
-| T3 Guidelines and checks | Not started |
+| T2 Database | Done 2026-12-16, merged (PR #26): tests first, then tables and repositories; migration `0001` run on Neon by the user; CI green |
+| T3 Guidelines and checks | Done 2026-12-16 (PR for review): tests first, then code; D11-D13 taken as the defaults because the user asked to implement T3; Shopee numbers still to verify in Seller Center |
 | T4 SEO service (tool logic) | Not started |
 | T5 MCP server, token and tools | Not started |
 | T6 Web: token page and SEO edit UI | Not started |
@@ -91,6 +91,29 @@ Sources were read on 2026-12-16 (links at the end). Items marked **[unverified]*
 - TypeScript SDK: https://github.com/modelcontextprotocol/typescript-sdk , https://ts.sdk.modelcontextprotocol.io/v2/serving/hono.html
 - Not read: the 2026-07-28 spec transport and authorization pages (the exact backward-compatibility rules), npm metadata (all returned 403), Anthropic outbound IP list.
 
+## Research update 2 (2026-12-16): Shopee rules and SEO practice
+
+Source quality: **no official Shopee page was reached.** Everything below comes from seller blogs and tool vendors. Shopee does not publish its ranking algorithm, so weights quoted by blogs (for example "relevance 40%") have no primary source and are **not** used. Items marked "verify" must be checked by the user in Seller Center (the listing form), and the numbers live in one constants file, so a correction is a one-line change.
+
+| Topic | Finding | Confidence | Used how |
+| --- | --- | --- | --- |
+| Name max | 120 characters, spaces included (many sources; an old guide says 80, a vendor says 150) | Fairly sure, **verify** | `MAX_NAME_CHARS = 120` (unchanged) |
+| Name min | 10 for a normal shop, 20 for Shopee Mall (sources disagree) | Mixed, **verify** | New `MIN_NAME_CHARS = 20` (safe for both); lower to 10 if the shop is not Mall |
+| Description max | 3,000 characters, spaces included | Fairly sure, **verify** | `MAX_DESCRIPTION_CHARS = 3000` (unchanged) |
+| Description min | Not found in any source | Unknown | Not enforced; **verify** whether Seller Center requires one |
+| Hashtags | No official limit found; an old guide says up to 20 | None | 3-5 stays a **shop convention**, a soft warning, documented as such |
+| Name rules | Vietnamese with diacritics, no abbreviations, matches the pictures, no special characters; keyword spam is a policy violation (listing limits, removal from Mall and Favourite Shop); a brand name needs a short Vietnamese descriptor next to it | Consistent across sources | Guideline rules plus soft checks |
+| Banned words | Sources list **banned products**, not banned words in text. Nothing confirms that "best" or "số 1" is punished | Unverified | Kept as a short shop-chosen list and a **soft** warning |
+| Ranking | Keyword relevance of the name is the most cited factor; sales, click and conversion rate, ratings, response rate and cancellation rate also count | Consistent, weights unknown | The text can only help relevance and clicks; the rest is outside this tool |
+| Name shape | Main keyword first, then material or style, then audience or use, then common synonyms; one main phrase, no repeated keyword; readable for a person | Consistent | Name formula in the guideline |
+| Description shape | Main keyword in the first sentences; specs, use, policy; relevant hashtags at the end | Consistent | Description template in the guideline |
+| Attributes | One source says full attributes on the listing form help the algorithm | Weak | Out of scope (the listing form is not our two fields) |
+| Variation name | A third-party source says 30 characters | Weak | Deferred with Vietnamese variant names |
+
+**What the tool cannot do:** know which keywords buyers search most, or the best name length. Real keywords have to come from the user (Shopee search suggestions or a keyword tool); see D12. The text improves how Shopee understands the product and how likely a buyer is to click; price, reviews and sales decide the rest. The plan does not promise a ranking.
+
+Sources: Shopee blog (product description), BigSeller (naming, SEO scoring), Viettel Store, FPT Shop (policy), Misa eShop (naming formula), BrandsVietnam, Hashmeta, Shopdora, Tan Phat Digital (character counter).
+
 ## Decisions to confirm before T1 (proposed answers)
 | # | Question | Proposal |
 | --- | --- | --- |
@@ -100,10 +123,13 @@ Sources were read on 2026-12-16 (links at the end). Items marked **[unverified]*
 | D4 | Least privilege: which tools exist? | Read: `list_orders`, `get_order_products`, `get_seo_guidelines`. Write: `save_seo_content`. **No delete, user or settings tools.** Humans edit in the web app. Details in T5. |
 | D5 | Editable prompts (US-4.5) | One default guideline text in code, served by `get_seo_guidelines` (tuned in T8). Editing it in Settings moves to M3. The shop info block (returns, colour note) **is** editable in M2; code appends it when the description is shown and exported, it is **not stored** and the AI never writes it. |
 | D6 | Overwrite rule (replaces "approved is never overwritten") | **No approval status (user, 2026-12-16).** A product that already has content is protected by default: `save_seo_content` skips it and reports `already_has_content`, unless the call passes `overwrite: true`. So a person's edit, or content reused from an earlier order (US-4.4), is not lost by accident. Re-import never touches it. To regenerate, ask the AI to overwrite. No history. |
-| D7 | Max name and description length | **Decided (user, 2026-12-16): name at most 120 characters, description at most 3,000.** Constants in code (`MAX_NAME_CHARS`, `MAX_DESCRIPTION_CHARS`), no setting. Text over the limit is `rejected` with a reason so the AI shortens and resubmits. The 3,000 also has to hold the shop info block that code appends, so a check warns when description plus block is over 3,000. The user still verifies Shopee's current limits in Seller Center; if they differ, the constants change in one place. |
+| D7 | Max name and description length | **Decided (user, 2026-12-16): name at most 120 characters, description at most 3,000.** Constants in code (`MAX_NAME_CHARS`, `MAX_DESCRIPTION_CHARS`), no setting. Text over the limit is `rejected` with a reason so the AI shortens and resubmits. The 3,000 also has to hold the shop info block that code appends, so a check warns when description plus block is over 3,000. Research update 2: sources agree on 120 and 3,000 (third-party only), and add a minimum name length (`MIN_NAME_CHARS = 20`, see D13). The user still verifies the limits in Seller Center; if they differ, the constants change in one place. |
 | D8 | Who may use MCP? | Any active user (manager or staff) with their own token. The manager sees in the users page which users have an active MCP token and can revoke it. **Decided (user, 2026-12-16): drafts do not record who or which client created them** (no `createdBy`, no `client`), so O1 no longer blocks anything. The token still identifies a user for access and revocation only. |
 | D9 | Old AI code and packages | Remove `ai`, `@ai-sdk/anthropic`, the translator and the AI-key settings code in a separate chore PR after T5 (nothing in M4 uses them). Translation of order info is not planned; revisit later, possibly also through MCP. |
 | D10 | Rate and size limits | `/mcp` has its own rate limit per token; `save_seo_content` accepts at most 10 products per call and each text field has a length cap; request body capped. Tool results never exceed 45,000 characters (long attribute lists are cut with a note). |
+| D11 | Which problems stop a save (user's idea, 2026-12-16: the AI loops until the content passes) | **Proposed default, waiting for the user.** The loop is driven by the AI client, not by us (the server has no AI). The server only checks and answers precisely. **Hard errors, the item is `rejected` and nothing is stored** (so a bad text never replaces a good one): empty field, Chinese characters, name too long, name too short, description plus shop info block too long. **Soft warnings, the item is saved and the warning is returned and shown on the web:** banned word, hashtags not 3-5, keyword stuffing, special characters in the name. Reason: the hard rules are what Shopee refuses; the soft ones are shop conventions or heuristics that can be wrong (a real brand called "Best"), and blocking them would trap the AI. The guideline tells the AI to fix and resubmit a rejected item **at most 3 times**, then stop and tell the user which products failed and why (the server cannot enforce this; it is an instruction). A person editing on the web may save with warnings. `reason` carries a precise sentence ("name is 134 characters, maximum 120, remove 14") so the AI can fix it. |
+| D12 | Priority keywords (real search data) | **Proposed, waiting for the user.** A shop setting `priorityKeywords` (free text, up to 2,000 characters, for example one group per product type) that the user fills from Shopee search suggestions or a keyword tool. `get_seo_guidelines` includes it, so the AI prefers those phrases. Without it the AI only guesses keywords. This is the one lever that uses real buyer search data; it costs one setting field (T4 and T6). If the user declines, staff can paste keywords into the chat. |
+| D13 | New checks from the Shopee research | Warning codes added to core in T3 (test first): `name_too_short` (hard, under `MIN_NAME_CHARS = 20`), `keyword_stuffing` (soft, a meaningful word used more than twice in the name), `bad_name_chars` (soft, emoji or decorative symbols or an all-caps name; the allowed set is letters, digits, spaces and `- , . ( ) / + %`, **a guess because Shopee does not publish it**). Hashtag 3-5 and the banned-word list are documented as shop choices, not Shopee rules. |
 
 ## Tools (proposed contract, finalized in T1)
 All tools check the token, use the same repositories as the web app and return text the AI can act on.
@@ -112,8 +138,8 @@ All tools check the token, use the same repositories as the web app and return t
 | --- | --- | --- |
 | `list_orders` | optional `limit` | Recent orders: id, date, product count, how many products still have no SEO content. No contact data. |
 | `get_order_products` | `orderId`, optional `onlyMissing` (default true) | Per distinct product (without content when `onlyMissing`): `productId`, original name, attributes, original variants. |
-| `get_seo_guidelines` | none | The rules text: name structure, description structure, keyword rules, banned words, name limit, hashtag rule, product-type hints, "never invent specs", output shape. The shop info block is **not** included (code appends it). |
-| `save_seo_content` | `orderId`, `items[]` (max 10): `productId`, `name`, `description`; optional `overwrite` (default false) | Per item: `saved` / `already_has_content` / `rejected` plus warnings (Chinese characters, name too long, banned word, bad hashtags, empty field). The AI fixes and resubmits items with warnings. |
+| `get_seo_guidelines` | none | The rules text: name formula, description template, keyword rules (including the shop's priority keywords, D12), banned words, limits and the remaining character budget, hashtag rule, product-type hints, "never invent specs", the retry rule, output shape. The shop info block is **not** included (code appends it). |
+| `save_seo_content` | `orderId`, `items[]` (max 10): `productId`, `name`, `description`; optional `overwrite` (default false) | Per item: `saved` / `already_has_content` / `rejected` plus warnings and a reason. Hard errors (D11) are `rejected` and nothing is stored; soft warnings are saved and returned. The AI fixes and resubmits a rejected item (at most 3 times). |
 
 An MCP **prompt** `write_seo_for_order(orderId)` bundles the steps (fetch missing products, read guidelines, write, save, fix warnings, repeat in batches of 3-5) so staff type one command.
 
@@ -246,17 +272,37 @@ Vertical slice first: T0-T5 give "an AI client saves SEO name and description fo
 - **Not in T2 (on purpose):** length limits and the check that a product exists are the service's job (T4); the repository stores what it is given.
 
 ### T3. Guidelines and checks (TDD, pure functions)
-**Summary:** everything that does not need the network or an AI.
-- `seo/guidelines.ts`: `buildGuidelines(settings)` returns one rules text (shared rules plus a short hint per product type). Tested by checking required rules appear; the wording is tuned in T8, not locked by tests.
-- `seo/shop-info.ts`: `appendShopInfo(description, settings)` adds the shop info block when showing or exporting; the AI cannot change it and it is never stored.
-- `seo/checks.ts`: `checkSeoContent({ name, description }, settings) -> warnings[]`: Chinese characters, description plus shop info block over 3,000, banned words (`nhái`, `fake`, `best`, "số 1", etc., one constant), hashtags not 3-5 (counted as `#word` in the description), empty fields.
-- **Done:** tests approved by the user, then code.
+**Summary:** everything that does not need the network or an AI. Plan updated after Research update 2. Files in `apps/server/src/seo/`; limits come from `packages/core/src/mcp/limits.ts`.
+- **Core change first (test first):** add `MIN_NAME_CHARS = 20` and `MAX_PRIORITY_KEYWORDS_CHARS = 2000` to `limits.ts`; add `name_too_short`, `keyword_stuffing`, `bad_name_chars` to `seoWarningCodeSchema`; add `priorityKeywords` (optional, max 2,000) to the settings request and response. Existing tests are not edited; new cases are added.
+- `seo/shop-info.ts`: `appendShopInfo(description, shopInfoBlock?)`: empty block returns the description unchanged; otherwise joins with one blank line; does not append twice if the description already contains the block. Never stored.
+- `seo/checks.ts`: `checkSeoContent({ name, description }, shopInfoBlock?) -> { hard: code[], soft: code[] }` (D11). Text is normalised to NFC before counting; limits count spaces.
+  - Hard: `missing_field`, `contains_chinese` (Han and CJK punctuation), `name_too_long`, `name_too_short`, `description_too_long` (description plus appended block over 3,000).
+  - Soft: `banned_word` (one constant, whole-word, case and diacritic insensitive: `nhái`, `fake`, `hàng giả`, `best`, `số 1`, `số một`, `no.1`, `number 1`, `tốt nhất`, `rẻ nhất`; a shop choice, not a Shopee rule), `bad_hashtags` (`#word` count in the description, without the shop block, not 3-5), `keyword_stuffing`, `bad_name_chars`.
+  - Each hard error also produces a precise `reason` sentence for the AI (counts and how much to cut), tested for the numbers.
+- `seo/guidelines.ts`: `buildGuidelines({ shopInfoBlock?, priorityKeywords? })` returns `{ text, nameMaxLength, descriptionMaxLength }` (the T1 schema). Content:
+  - Name formula: main product phrase first (the phrase a Vietnamese buyer types), then material or style, then audience or use, then common synonyms; each main keyword once; Vietnamese with diacritics, no abbreviations, no emoji or symbols, not all caps; name matches the specs; own brand only, with a short Vietnamese descriptor; read like a person wrote it; aim for about 60-120 characters (60 is our heuristic, not a Shopee rule).
+  - Description template: 1-2 opening sentences with the main keyword and the use; bullets for highlights, specs, use or gift ideas; 3-5 relevant hashtags last; friendly, no "best" or "number 1"; the shop info block is added by the system and the AI must not write it; the remaining character budget (3,000 minus the block minus the separator) is stated.
+  - Rules: never invent material, size or use; a short hint per product type (hair accessories, clothes, bags, home, toys, stationery, decor, electronics accessories); use the priority keywords when they fit; retry rule (fix a rejected item, at most 3 times, then report).
+  - Honest line in the text: the AI applies rules and does not know real search volume.
+  - Tested by checking that the required rules and numbers appear (120, 3,000, the budget changes with the block length, priority keywords included, the shop block is not written by the AI); the wording is tuned in T8, not locked.
+- **Done (2026-12-16):** tests written first and seen failing, then code. The user asked to implement T3 without a separate test-approval round; the PR is the review. Results: `lint`, `typecheck` (core, extension, server, web) and `build` pass; `pnpm test` 63 files / 509 tests, all pass except the two old sign-in tests that exceed the 5 second default on a slow machine (see "Known issue" below). The new T3 tests all pass.
+- **What was built, and differences from the plan above:**
+  - Core: `MIN_NAME_CHARS`, `MAX_PRIORITY_KEYWORDS_CHARS` in `limits.ts`; three new warning codes; `SEO_HARD_ERROR_CODES` and `SEO_SOFT_WARNING_CODES` constants so the web can tell the two kinds apart; `priorityKeywords` in the settings request and response (optional). The old test "knows the six warning codes" is untouched and still passes (it only checks that those six are valid); the new codes are tested in `models/seo-warnings.test.ts`.
+  - `checkSeoContent` returns `{ hard, soft }`, each a list of `{ code, message }` (the message is the precise sentence for the AI, in Vietnamese). Each code appears at most once.
+  - Lengths use the UTF-16 length of the trimmed, NFC-composed text, the same unit as the schema's `.max()`, so a text that passes the check also passes the schema.
+  - Hashtags are counted as distinct values (repeating one tag does not count as several) and only in the description, not in the shop block.
+  - `keyword_stuffing` ignores words under 3 letters and a small stop list (`cho`, `và`, `của`, ...); the all-caps check needs at least 6 letters.
+  - `appendShopInfo` also exports `SHOP_INFO_SEPARATOR_CHARS = 2`, used by the guideline for the character budget.
+  - `buildGuidelines` never contains the shop block itself, and has no priority keywords section when the setting is empty.
+- **Pending for later tasks:** the services that read `shopInfoBlock` and `priorityKeywords` from settings and pass them in (T4); Vietnamese labels for the warning codes in the web (T6); wording tuned in T8.
+- **Known issue (not caused by T3):** `auth-service.test.ts` "limits one IP across many emails" and `app-security.test.ts` "with TRUST_PROXY ..." do many scrypt hashes and sit near the 5 second default. They took about 3 seconds on this machine earlier today and 5-6 seconds later, and failed on CI for PR #26 until it was re-run. A separate PR to raise their timeout needs the user's approval because it edits tests.
 
 ### T4. SEO service (tool logic, no MCP types)
 **Summary:** plain functions the MCP tools and the web routes both call, in `services/seo-service.ts`.
-- `getProductsNeedingSeo(orderId)`, `saveContent(orderId, items, overwrite)`, `updateContent(productId, patch)`.
-- `saveContent` validates, runs `checkSeoContent`, saves, skips products that already have content unless `overwrite`, and returns a per-item result. A failing item does not stop the others (fault tolerance).
-- Tests use an in-memory DB: skips existing content, overwrites when asked, flags Chinese text, caps at 10, one bad item does not stop the rest, a product not in the order is rejected.
+- `getProductsNeedingSeo(orderId)`, `saveContent(orderId, items, overwrite)`, `updateContent(productId, patch)`, and `getSeoSettings` / `updateSeoSettings` for `shopInfoBlock` and `priorityKeywords` (D12).
+- `saveContent` (AI path) per item: product must be in the order; hard errors from `checkSeoContent` make the item `rejected` with warnings and a precise reason and **nothing is written**; otherwise it is saved (skipped as `already_has_content` unless `overwrite`) and soft warnings are returned. A failing item does not stop the others (fault tolerance). Maximum 10 items.
+- `updateContent` (web path, a person): saves even with warnings, last write wins, returns the content with its warnings.
+- Tests use an in-memory DB: skips existing content, overwrites when asked, a hard-error item is not stored and does not replace existing content, a soft-warning item is stored and returned with its warnings, caps at 10, one bad item does not stop the rest, a product not in the order is rejected, a person can save a text that has warnings.
 - **Done:** service tests green.
 
 ### T5. MCP server, token and tools
@@ -270,7 +316,7 @@ Vertical slice first: T0-T5 give "an AI client saves SEO name and description fo
 **Summary:** not TDD (UI), typecheck, build and a manual run.
 - Settings: "Kết nối AI (MCP)": create or revoke my token (shown once), copy-paste setup steps for claude.ai custom connector, Claude Code and Claude Desktop (one short section per app, with the full header value including `Bearer` and the note that a connector's token cannot be edited, only removed and re-added), the one-line command to type in the AI client, and a warning not to share the token. Users page (manager): who has an active token, revoke button.
 - Order detail "Nội dung SEO" section: a "Sao chép lệnh cho AI" button and a refresh (poll every few seconds while open) so content appears when the AI saves it. A card per product: image, original name, editable SEO name (live count vs max), editable SEO description (shop info block shown below it, read-only), warnings. Products with warnings first. **No approve or regenerate buttons**; regenerating means asking the AI again with overwrite.
-- Settings: shop info block.
+- Settings: shop info block, and the priority keywords box (D12, with a hint on where to get keywords: Shopee search suggestions or a keyword tool).
 - **Done:** typecheck and build pass; the user tries it in a browser.
 
 ### T7. Excel sheet 3 (TDD)
@@ -283,7 +329,7 @@ Vertical slice first: T0-T5 give "an AI client saves SEO name and description fo
 ### T8. Real-order acceptance and prompt tuning
 **Summary:** same as M1's T12; this is where the guideline wording is decided, with the AI clients the staff really use.
 - Two or three staff set up a token, run the command on a real order (ideally the 50-product one), read the output, and report what is wrong (tone, invented specs, thin descriptions, name structure, a client that loses context on 50 products). Claude adjusts the guideline constants; each adjustment is a small commit.
-- Check: no invented specs, no Chinese left, names within the limit, how many calls and how long a 50-product order takes (record in docs). Optionally paste a list of top Shopee keywords into the shop-wide guideline: the AI cannot know real search volume, only apply SEO rules.
+- Check: no invented specs, no Chinese left, names within the limit, how many calls and how long a 50-product order takes (record in docs). Fill the priority keywords (D12) from Shopee search suggestions and compare the result with and without them. Check against Seller Center: name min and max, description min and max, hashtag support, special characters in the name (Research update 2, items marked "verify"). The AI cannot know real search volume, only apply SEO rules.
 - **Done when:** all products of a real order have name and description and sheet 3 is correct in Excel. Then mark M2 done in `PLAN.md` and `CLAUDE.md`.
 
 ## Security notes (add to `SECURITY.md` in T5)
@@ -308,4 +354,6 @@ Vertical slice first: T0-T5 give "an AI client saves SEO name and description fo
 | Prompt injection through 1688 text | Least-privilege tools (no delete, no settings), automatic checks, a person reads the result and nothing is published automatically (see Security notes) |
 | A long chat loses context on 50 products | Batches of 3-5 in the MCP prompt, max 10 per save call; T8 records what works |
 | Thin descriptions because only specs are available | Accepted in the PRD; tune guidelines in T8; if still poor, a later phase adds sources |
+| The tool cannot promise a Shopee ranking (price, reviews and sales decide too; keyword data is outside the AI) | Say so in the docs and the guideline; priority keywords (D12) bring real search data; T8 compares with and without |
+| The AI loops without end on a failing item | Hard errors are only what Shopee refuses; the guideline caps retries at 3 and tells it to report; soft rules never block (D11) |
 | AI invents specs | Guidelines forbid it; the attribute table is the only fact source; a person reads the content before using it |

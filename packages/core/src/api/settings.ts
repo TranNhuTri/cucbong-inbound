@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_SHOP_INFO_CHARS } from "../mcp/limits";
+import { MAX_PRIORITY_KEYWORDS_CHARS, MAX_SHOP_INFO_CHARS } from "../mcp/limits";
 
 export const updateSettingsRequestSchema = z.object({
   aiKey: z.string().min(1).optional(),
@@ -8,6 +8,8 @@ export const updateSettingsRequestSchema = z.object({
   profitMargin: z.number().nonnegative().optional(),
   // Text the code appends to every description when shown or exported (returns, colour note).
   shopInfoBlock: z.string().max(MAX_SHOP_INFO_CHARS).optional(),
+  // Keywords buyers really search, pasted by the shop; the guideline passes them to the AI (D12).
+  priorityKeywords: z.string().max(MAX_PRIORITY_KEYWORDS_CHARS).optional(),
 });
 
 // The full AI key is never sent back; the UI only gets a short hint.
@@ -17,6 +19,7 @@ export const settingsResponseSchema = z.object({
   exchangeRate: z.number().positive(),
   profitMargin: z.number().nonnegative(),
   shopInfoBlock: z.string().max(MAX_SHOP_INFO_CHARS).optional(),
+  priorityKeywords: z.string().max(MAX_PRIORITY_KEYWORDS_CHARS).optional(),
 });
 
 export type UpdateSettingsRequest = z.infer<typeof updateSettingsRequestSchema>;
