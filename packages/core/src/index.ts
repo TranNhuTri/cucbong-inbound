@@ -55,15 +55,24 @@ export { snapshotLockSchema, type SnapshotLock } from "./api/snapshot-lock";
 export { apiErrorCodeSchema, apiErrorSchema, type ApiError, type ApiErrorCode } from "./api/errors";
 export { imagePlanResponseSchema, type ImagePlanResponse } from "./api/image-plan";
 export { PAIR_ACK_TYPE, PAIR_MESSAGE_TYPE, pairAckSchema, pairMessageSchema, type PairMessage } from "./api/pairing";
-export { seoContentSchema, seoWarningCodeSchema, type SeoContent, type SeoWarningCode } from "./models/seo-content";
+export {
+  SEO_HARD_ERROR_CODES,
+  SEO_SOFT_WARNING_CODES,
+  seoContentSchema,
+  seoWarningCodeSchema,
+  type SeoContent,
+  type SeoWarningCode,
+} from "./models/seo-content";
 export {
   MAX_DESCRIPTION_CHARS,
   MAX_INPUT_DESCRIPTION_CHARS,
   MAX_INPUT_NAME_CHARS,
   MAX_NAME_CHARS,
+  MAX_PRIORITY_KEYWORDS_CHARS,
   MAX_RESULT_CHARS,
   MAX_SAVE_ITEMS,
   MAX_SHOP_INFO_CHARS,
+  MIN_NAME_CHARS,
 } from "./mcp/limits";
 export {
   getOrderProductsInputSchema,

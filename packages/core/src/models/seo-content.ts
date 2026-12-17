@@ -9,7 +9,15 @@ export const seoWarningCodeSchema = z.enum([
   "banned_word",
   "bad_hashtags",
   "missing_field",
+  "name_too_short",
+  "keyword_stuffing",
+  "bad_name_chars",
 ]);
+
+// Decision D11. Hard errors are what Shopee refuses: the AI's save is rejected and nothing is stored.
+// Soft warnings are shop conventions or heuristics that can be wrong: the content is saved and the warning is shown.
+export const SEO_HARD_ERROR_CODES = ["missing_field", "contains_chinese", "name_too_long", "name_too_short", "description_too_long"] as const;
+export const SEO_SOFT_WARNING_CODES = ["banned_word", "bad_hashtags", "keyword_stuffing", "bad_name_chars"] as const;
 
 // The two attributes a product gets in the MVP. No status, category, keywords or author.
 export const seoContentSchema = z.strictObject({

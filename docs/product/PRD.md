@@ -187,7 +187,7 @@ Two separate AI tasks: literal translation of order info (cheap, fast), and rewr
 - Sets are labeled "Combo" or "Bộ" with the count.
 - Only state features present in the source data; never invent material, size or use.
 - No brand names that are not the product's own, no "fake" or "nhái", no repeated keyword stuffing.
-- Maximum length is a setting, matching Shopee's current limit (to verify in Seller Center); the tool warns when exceeded.
+- Length: 20 to 120 characters, spaces included (constants in code; from third-party sources, to verify in Seller Center). Start with the main product phrase buyers search for, then material or style, then audience or use, then common synonyms; each main keyword once; a brand name only with a short Vietnamese descriptor; no emoji or decorative symbols.
 
 ### Description rules
 
@@ -201,7 +201,9 @@ Two separate AI tasks: literal translation of order info (cheap, fast), and rewr
 
 - Valid JSON; missing fields → retry up to 2 times.
 - Any Chinese characters left in the result → flag for review.
-- Name over max length or containing banned words → flag for review.
+- Hard errors (the AI's save is rejected and nothing is stored, so it fixes and resubmits at most 3 times): empty field, Chinese characters, name too long or too short, description plus shop info block over 3,000.
+- Soft warnings (saved and shown for review): banned words (a shop-chosen list, not a Shopee rule), hashtags not 3-5 (shop convention), keyword stuffing, special characters in the name.
+- The shop can paste its priority keywords (from Shopee search suggestions or a keyword tool) into Settings; the AI prefers them. The AI cannot know real search volume.
 
 ### AI provider
 
