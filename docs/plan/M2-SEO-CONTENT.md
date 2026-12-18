@@ -33,10 +33,10 @@ Staff browser ──────────── web app (read, edit, export E
 | Task | State |
 | --- | --- |
 | T0 Spike: MCP over HTTP from real AI apps | Done 2026-12-16, **Summary waiting for user approval** (some measurements not recorded, see Summary) |
-| T1 Core schemas | Done 2026-12-16 (PR for review): tests written first, then schemas; core and full-repo tests, lint, typecheck and build pass. Waiting for the user's review of the PR |
+| T1 Core schemas | Merged (PR #25). Core and full-repo tests, lint, typecheck and build passed. |
 | T2 Database | Done 2026-12-16, merged (PR #26): tests first, then tables and repositories; migration `0001` run on Neon by the user; CI green |
-| T3 Guidelines and checks | Done 2026-12-16 (PR for review): tests first, then code; D11-D13 taken as the defaults because the user asked to implement T3; Shopee numbers still to verify in Seller Center |
-| T4 SEO service (tool logic) | Not started |
+| T3 Guidelines and checks | Merged (PR #27). D11-D13 are the current defaults. Verify Shopee limits in Seller Center. |
+| T4 SEO service (tool logic) | Done 2026-12-18. All 12 service tests and the full local suite passed. |
 | T5 MCP server, token and tools | Not started |
 | T6 Web: token page and SEO edit UI | Not started |
 | T7 Excel sheet 3 | Not started |
@@ -303,7 +303,11 @@ Vertical slice first: T0-T5 give "an AI client saves SEO name and description fo
 - `saveContent` (AI path) per item: product must be in the order; hard errors from `checkSeoContent` make the item `rejected` with warnings and a precise reason and **nothing is written**; otherwise it is saved (skipped as `already_has_content` unless `overwrite`) and soft warnings are returned. A failing item does not stop the others (fault tolerance). Maximum 10 items.
 - `updateContent` (web path, a person): saves even with warnings, last write wins, returns the content with its warnings.
 - Tests use an in-memory DB: skips existing content, overwrites when asked, a hard-error item is not stored and does not replace existing content, a soft-warning item is stored and returned with its warnings, caps at 10, one bad item does not stop the rest, a product not in the order is rejected, a person can save a text that has warnings.
-- **Done:** service tests green.
+- **Completion criterion:** service tests green.
+- **2026-12-18:** Added 12 cases in `apps/server/src/services/seo-service.test.ts` using masked fixtures and in-memory PGlite. The initial Vitest run stopped at the missing `./seo-service` import before running any cases. ESLint passed for the test file. Baseline checks for the SEO repository, SEO helpers and app passed (84 tests in 5 files).
+- **Implementation:** The service returns one product per ID with distinct order variants and falls back to the line name for missing snapshots. It skips existing SEO by default, validates AI batches of 1–10, and reports hard errors or failed writes per item. Manual edits return warnings computed from the complete saved text. The existing settings service now persists the shop block and priority keywords. Guidelines include the remaining character budget and priority keywords.
+- **Verification:** All 12 service tests passed without edits. Replaced `Map.groupBy` after typecheck flagged the ES2023 target. Final `pnpm lint`, `pnpm typecheck`, `pnpm test` (521 tests in 64 files) and `pnpm build` (CI example URL) passed locally.
+- **Next:** T5 connects MCP tools and tokens, including the tool result size limit. The T0 Summary and manual Seller Center checks remain pending. Real-order acceptance is in T8.
 
 ### T5. MCP server, token and tools
 **Summary:** transport and auth around T4; the only place that knows MCP.
