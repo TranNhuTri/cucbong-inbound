@@ -12,7 +12,7 @@
 | `plan/` | `P0-SPIKE.md` | Task breakdown for the extension spike (done) |
 | `plan/` | `P0-FINDINGS.md` | What we learned about real 1688 data |
 | `plan/` | `M1-ORDER-TO-EXCEL.md` | Detailed M1 tasks T1–T12 and their state |
-| `plan/` | `M2-SEO-CONTENT.md` | Detailed M2 tasks T1–T8, decisions D1–D6 to confirm |
+| `plan/` | [M2-SEO-CONTENT.md](plan/M2-SEO-CONTENT.md) | SEO through MCP, tasks T0–T8, decisions and proposals D1–D13 |
 | `plan/` | `M4-MULTI-USER-DEPLOY.md` | Shared workspace, extension pairing and deployment tasks |
 
 Rule of thumb: `product/` says what and why, `engineering/` says how and what is forbidden, `plan/` says in what order.
@@ -20,9 +20,18 @@ Files refer to each other by file name; each name is unique.
 
 ## Switching between Claude Code and Codex
 
-Open the same checkout in a fresh session. Codex starts from `AGENTS.md`.
-Both tools use `CLAUDE.md` and the active plan for handoff. Check pending
-manual tests before advancing. Chat history is private to each tool.
+Open the same checkout in a fresh session. Codex starts from
+[AGENTS.md](../AGENTS.md). Both tools use [CLAUDE.md](../CLAUDE.md) to find
+the active milestone and its next action. Keep detailed progress in the
+milestone plan. Chat history is private to each tool.
+
+Read the task summary and confirmed decisions before applying older guidance.
+For example, [M2 decision D6](plan/M2-SEO-CONTENT.md#decisions-to-confirm-before-t1-proposed-answers)
+replaces the approval-based SEO rule in the PRD and testing guide. Check code
+and Git history for implementation progress. Only the user can confirm manual
+acceptance.
+
+### Local Codex hooks
 
 For local Codex, open a trusted checkout and review the PreToolUse command
 in `/hooks` before trusting it. Review the scripts it calls as well.
