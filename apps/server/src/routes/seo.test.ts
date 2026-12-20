@@ -1,4 +1,5 @@
 import { orderDetailResponseSchema, settingsResponseSchema, updateSeoContentResponseSchema } from "@cucbong/core";
+import ExcelJS from "exceljs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadOrderBody } from "../../test/helpers/fixtures";
 import { buildHarness, type Harness, type Person } from "../../test/helpers/app";
@@ -88,5 +89,26 @@ describe("shop info block and priority keywords in settings", () => {
     await h.app.request("/api/settings", h.json(h.web(boss), "PUT", { exchangeRate: 3700 }));
     const settings = settingsResponseSchema.parse(await (await h.app.request("/api/settings", { headers: h.web(boss) })).json());
     expect(settings).toMatchObject({ exchangeRate: 3700, shopInfoBlock: "BLOCK", priorityKeywords: "KEY" });
+  });
+});
+
+describe("GET /api/orders/:id/export", () => {
+  it("puts the saved SEO name and description, with the shop info block, in the order sheet", async () => {
+    const boss = await h.person("boss@example.com", "manager");
+    await h.app.request("/api/settings", h.json(h.web(boss), "PUT", { shopInfoBlock: "ĐỔI TRẢ TRONG 7 NGÀY" }));
+    await h.seo.saveContent({ productId: first, name, description, overwrite: false, now: h.clock.now });
+    const response = await h.app.request(`/api/orders/${orderId}/export`, { headers: h.web(staff) });
+    expect(response.status).toBe(200);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(Buffer.from(await response.arrayBuffer()) as unknown as ExcelJS.Buffer);
+    const sheet = workbook.getWorksheet("Raw")!;
+    // The key/value rows above the table depend on the stored raw payload, so find the table by its header.
+    let headerRow = 0;
+    sheet.eachRow((row, number) => {
+      if (row.getCell("B").value === "Tên gốc") headerRow = number;
+    });
+    const row = sheet.getRow(headerRow + 1 + order.lines.findIndex((line) => line.productId === first));
+    expect(row.getCell("L").value).toBe(name);
+    expect(row.getCell("M").value).toBe(`${description}\n\nĐỔI TRẢ TRONG 7 NGÀY`);
   });
 });

@@ -40,7 +40,7 @@ export function orderRoutes({ repo, seo, accounts, now }: AppContext) {
       return detail ? c.json(detail) : apiError(c, 404, "not_found", "Không tìm thấy đơn hàng");
     })
     .get("/orders/:id/export", session, async (c) => {
-      const detail = await getOrderDetail(repo, c.req.param("id"));
+      const detail = await detailWithSeo(c.req.param("id"));
       if (!detail) return apiError(c, 404, "not_found", "Không tìm thấy đơn hàng");
       const settings = await getSettings(repo);
       const summary = {
@@ -48,6 +48,7 @@ export function orderRoutes({ repo, seo, accounts, now }: AppContext) {
         priceSummary: detail.priceSummary,
         exchangeRate: detail.inputs.exchangeRate ?? settings.exchangeRate,
         profitMargin: settings.profitMargin,
+        ...(settings.shopInfoBlock ? { shopInfoBlock: settings.shopInfoBlock } : {}),
         productUrl: buildProductUrl,
       };
       const file = await buildOrderWorkbook(detail, summary);
