@@ -42,6 +42,16 @@ export function createAccountRepository(db: Database) {
       return (await db.select().from(users).orderBy(asc(users.createdAt))).map(toUser);
     },
 
+    // The manager's list: with whether each person has an active MCP token, so it can be seen and revoked.
+    async listUsersWithMcpToken(): Promise<(User & { hasMcpToken: boolean })[]> {
+      const rows = await db
+        .select({ user: users, mcpTokenHash: mcpTokens.tokenHash, mcpRevokedAt: mcpTokens.revokedAt })
+        .from(users)
+        .leftJoin(mcpTokens, eq(mcpTokens.userId, users.id))
+        .orderBy(asc(users.createdAt));
+      return rows.map((row) => ({ ...toUser(row.user), hasMcpToken: row.mcpTokenHash !== null && row.mcpRevokedAt === null }));
+    },
+
     // For sign-in: the password hash is null until the person sets one from the invite link.
     async getCredentials(email: string): Promise<{ user: User; passwordHash: string | null } | undefined> {
       const row = await db.query.users.findFirst({ where: eq(users.email, email.trim().toLowerCase()) });

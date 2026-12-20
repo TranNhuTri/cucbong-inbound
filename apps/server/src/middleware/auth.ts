@@ -36,6 +36,18 @@ export function authenticate(deps: AuthDeps, ways: Way[]): MiddlewareHandler<Aut
   };
 }
 
+// The AI client's bearer token on /mcp. Never a cookie, so the web app's CSRF Origin rule cannot be bypassed,
+// and an extension token or session never works here.
+export function authenticateMcp(deps: AuthDeps): MiddlewareHandler<AuthEnv> {
+  return async (c, next) => {
+    const bearer = /^Bearer\s+(.+)$/i.exec(c.req.header("authorization") ?? "")?.[1];
+    const user = bearer ? await deps.accounts.findUserByMcpToken(hashToken(bearer), deps.now()) : undefined;
+    if (!user) return apiError(c, 401, "unauthorized", "Cần token MCP hợp lệ");
+    c.set("user", user);
+    await next();
+  };
+}
+
 export const requireManager: MiddlewareHandler<AuthEnv> = async (c, next) => {
   if (c.get("user").role !== "manager") return apiError(c, 403, "forbidden", "Chỉ quản lý mới được làm việc này");
   await next();

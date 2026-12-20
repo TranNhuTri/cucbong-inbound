@@ -3,6 +3,7 @@ import {
   updateSeoContentRequestSchema,
   updateSettingsRequestSchema,
   type GetOrderProductsOutput,
+  type ListOrdersOutput,
   type SaveSeoContentInput,
   type SaveSeoContentOutput,
   type SeoContentView,
@@ -112,4 +113,21 @@ export async function updateContent(
   if (!content) return undefined;
   const { hard, soft } = checkSeoContent(content, shopInfoBlock);
   return { ...content, warnings: [...hard, ...soft].map((problem) => problem.code) };
+}
+
+// Recent orders for the AI client: ids, dates and counts, with how many products still have no content.
+export async function listOrdersForSeo(repo: Repository, seo: SeoRepository, limit: number): Promise<ListOrdersOutput["orders"]> {
+  const summaries = (await repo.listOrders()).slice(0, limit);
+  const stored = await Promise.all(summaries.map((summary) => repo.getOrder(summary.orderId)));
+  const productIds = stored.flatMap((order) => order?.products.map((product) => product.productId) ?? []);
+  const existing = await seo.getContents(productIds);
+  return summaries.map((summary, index) => {
+    const ids = stored[index]?.products.map((product) => product.productId) ?? [];
+    return {
+      orderId: summary.orderId,
+      paidAt: summary.paidAt,
+      productCount: ids.length,
+      missingCount: ids.filter((id) => !Object.hasOwn(existing, id)).length,
+    };
+  });
 }

@@ -6,6 +6,7 @@ import { loadConfig } from "./config";
 import { createAccountRepository } from "./db/account-repository";
 import { openDatabase } from "./db/database";
 import { createRepository } from "./db/repository";
+import { createSeoRepository } from "./db/seo-repository";
 import { createSignInAttemptRepository } from "./db/sign-in-attempt-repository";
 import { createSnapshotLockRepository } from "./db/snapshot-lock-repository";
 
@@ -15,6 +16,7 @@ const db = await openDatabase(config.databaseUrl);
 const webDir = fileURLToPath(new URL("../../web/dist", import.meta.url));
 const app = createApp({
   repo: createRepository(db),
+  seo: createSeoRepository(db),
   accounts: createAccountRepository(db),
   lock: createSnapshotLockRepository(db),
   attempts: createSignInAttemptRepository(db),
