@@ -38,7 +38,7 @@ Staff browser ──────────── web app (read, edit, export E
 | T3 Guidelines and checks | Merged (PR #27). D11-D13 are the current defaults. Verify Shopee limits in Seller Center. |
 | T4 SEO service (tool logic) | Done 2026-12-18. All 12 service tests and the full local suite passed. |
 | T5 MCP server, token and tools | Implemented 2026-12-20 on `feat/m2-t5-mcp-server`; automated checks pass; **manual run from the Claude apps pending** |
-| T6 Web: token page and SEO edit UI | Not started |
+| T6 Web: token page and SEO edit UI | Implemented 2026-12-20 on `feat/m2-t6-web-seo`; automated checks pass; **manual browser check pending** |
 | T7 Excel sheet 3 | Not started |
 | T8 Real-order acceptance and prompt tuning | Not started |
 
@@ -329,6 +329,13 @@ Vertical slice first: T0-T5 give "an AI client saves SEO name and description fo
 - Order detail "Nội dung SEO" section: a "Sao chép lệnh cho AI" button and a refresh (poll every few seconds while open) so content appears when the AI saves it. A card per product: image, original name, editable SEO name (live count vs max), editable SEO description (shop info block shown below it, read-only), warnings. Products with warnings first. **No approve or regenerate buttons**; regenerating means asking the AI again with overwrite.
 - Settings: shop info block, and the priority keywords box (D12, with a hint on where to get keywords: Shopee search suggestions or a keyword tool).
 - **Done:** typecheck and build pass; the user tries it in a browser.
+
+- **2026-12-20 (implemented on `feat/m2-t6-web-seo`):**
+  - **Server, tests first** (`routes/seo.test.ts`, 7 cases, 5 failed first): `GET /api/orders/:id` and the order PATCH answer now carry `seo` (stored content plus computed warnings, products without content absent); new `PATCH /api/products/:id/seo` (web session and our Origin only; extension and MCP tokens are refused; last write wins; 400 for an empty change, a text over 120 or 3,000 and unknown fields; 404 for an unknown product or one field alone for a product without content). Settings already saved the shop info block and priority keywords (T4); two tests now pin that a staff member cannot change them and that saving only the exchange rate keeps them.
+  - **Web (no TDD, UI):** Settings has "Kết nối AI (MCP)" (create, replace or revoke my token; shown once with the URL, token, the `Bearer` header value and the ready `claude mcp add` line; steps for Claude Code, claude.ai and Claude Desktop; the sleeping-server note) and "Thông tin SEO của shop" (shop info block and priority keywords, manager edits, others read). The users page has a "Kết nối AI" column with a revoke button. The order page has "Nội dung SEO": a "Sao chép lệnh cho AI" button, a count of products with content, and one card per product (image, original name, editable name and description with live counts, the shop info block read-only, warnings in Vietnamese). Products with warnings come first, then empty ones. The order is refreshed every 5 seconds while the tab is visible; a card shows only what the person typed (a draft) over the saved content, so a refresh never wipes typing. There is no approve or regenerate button.
+  - **Verification:** `pnpm lint`, `pnpm typecheck` and `pnpm build` pass; `pnpm test` 68 files, 563 tests. In the full run one old sign-in rate-limit test timed out at 5 s (the same flaky one that failed in CI); it passes when run alone, so it is not from this change.
+  - **Pending (the user):** try it in a browser: create a token, check the setup text against the real menus of claude.ai and Claude Desktop (the menu names are written from the T0 notes), edit a product, and watch a card update after the AI saves.
+  - **Next:** T7 (Excel sheet 3).
 
 ### T7. Excel sheet 3 (TDD)
 **Summary:** replace the placeholder in `workbook-builder.ts`.

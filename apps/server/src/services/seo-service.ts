@@ -131,3 +131,15 @@ export async function listOrdersForSeo(repo: Repository, seo: SeoRepository, lim
     };
   });
 }
+
+// What the web shows for a list of products: the stored content with its computed warnings.
+// A product without content is absent from the result.
+export async function getSeoViews(repo: Repository, seo: SeoRepository, productIds: string[]): Promise<Record<string, SeoContentView>> {
+  const [contents, shopInfoBlock] = await Promise.all([seo.getContents(productIds), repo.getSetting(KEY.shopInfoBlock)]);
+  return Object.fromEntries(
+    Object.entries(contents).map(([productId, content]) => {
+      const { hard, soft } = checkSeoContent(content, shopInfoBlock);
+      return [productId, { ...content, warnings: [...hard, ...soft].map((problem) => problem.code) }];
+    }),
+  );
+}

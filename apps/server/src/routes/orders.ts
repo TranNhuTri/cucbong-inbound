@@ -4,6 +4,7 @@ import { buildOrderWorkbook } from "../excel/workbook-builder";
 import { buildImagePlan } from "../images/image-plan";
 import { parseDescriptionImages } from "../parsers/1688/description-images";
 import { buildOrderUrl, buildProductUrl } from "../parsers/1688/links";
+import { getSeoViews } from "../services/seo-service";
 import { getSettings } from "../services/settings-service";
 import { getOrderDetail } from "../services/order-service";
 import type { AppContext } from "../app";
@@ -11,9 +12,15 @@ import { authenticate, requireManager, type AuthEnv } from "../middleware/auth";
 import { apiError } from "../middleware/errors";
 
 // All people of the shop see the same orders. The extension also reads the image plan, with its token.
-export function orderRoutes({ repo, accounts, now }: AppContext) {
+export function orderRoutes({ repo, seo, accounts, now }: AppContext) {
   const session = authenticate({ accounts, now }, ["session"]);
   const sessionOrToken = authenticate({ accounts, now }, ["session", "token"]);
+
+  // The order as the web shows it: with the SEO content that products already have.
+  async function detailWithSeo(orderId: string) {
+    const detail = await getOrderDetail(repo, orderId);
+    return detail && { ...detail, seo: await getSeoViews(repo, seo, detail.products.map((product) => product.productId)) };
+  }
 
   async function planForOrder(orderId: string, productId?: string) {
     const detail = await getOrderDetail(repo, orderId);
@@ -29,7 +36,7 @@ export function orderRoutes({ repo, accounts, now }: AppContext) {
       return c.json({ orders: orders.map((order) => ({ ...order, firstImageUrl: images[order.orderId] ?? null, orderUrl: buildOrderUrl(order.orderId) })) });
     })
     .get("/orders/:id", session, async (c) => {
-      const detail = await getOrderDetail(repo, c.req.param("id"));
+      const detail = await detailWithSeo(c.req.param("id"));
       return detail ? c.json(detail) : apiError(c, 404, "not_found", "Không tìm thấy đơn hàng");
     })
     .get("/orders/:id/export", session, async (c) => {
@@ -80,6 +87,6 @@ export function orderRoutes({ repo, accounts, now }: AppContext) {
       const result = await repo.updateOrderInputs(orderId, inputs, { expectedVersion, actorId: c.get("user").id, now: now() });
       if (result.status === "not_found") return apiError(c, 404, "not_found", "Không tìm thấy đơn hàng");
       if (result.status === "version_conflict") return apiError(c, 409, "version_conflict", "Đơn hàng vừa được người khác sửa, hãy tải lại trang");
-      return c.json(await getOrderDetail(repo, orderId));
+      return c.json(await detailWithSeo(orderId));
     });
 }

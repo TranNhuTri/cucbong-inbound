@@ -18,6 +18,7 @@ import { ingestRoutes } from "./routes/ingest";
 import { mcpRoutes } from "./routes/mcp";
 import { mcpTokenRoutes } from "./routes/mcp-token";
 import { orderRoutes } from "./routes/orders";
+import { seoRoutes } from "./routes/seo";
 import { settingsRoutes } from "./routes/settings";
 import { snapshotLockRoutes } from "./routes/snapshot-lock";
 import { userRoutes } from "./routes/users";
@@ -61,6 +62,7 @@ export function createApp(deps: AppDeps) {
   app.route("/api", mcpTokenRoutes(context));
   app.route("/api", ingestRoutes(context));
   app.route("/api", orderRoutes(context));
+  app.route("/api", seoRoutes(context));
   app.route("/api", settingsRoutes(context));
   app.route("/api", snapshotLockRoutes(context));
 

@@ -1,3 +1,18 @@
+import { MAX_DESCRIPTION_CHARS, MAX_NAME_CHARS, MIN_NAME_CHARS, type SeoWarningCode } from "@cucbong/core";
+
+// What each automatic check says, in words a person can act on.
+const seoWarnings: Record<SeoWarningCode, string> = {
+  missing_field: "Thiếu tên hoặc mô tả.",
+  contains_chinese: "Còn chữ Trung Quốc.",
+  name_too_long: `Tên quá dài (tối đa ${MAX_NAME_CHARS} ký tự).`,
+  name_too_short: `Tên quá ngắn (tối thiểu ${MIN_NAME_CHARS} ký tự).`,
+  description_too_long: `Mô tả cùng khối thông tin shop vượt ${MAX_DESCRIPTION_CHARS} ký tự.`,
+  banned_word: "Có từ bị cấm.",
+  bad_hashtags: "Cần 3-5 hashtag ở cuối mô tả.",
+  keyword_stuffing: "Một từ khóa lặp quá nhiều trong tên.",
+  bad_name_chars: "Tên có ký tự đặc biệt hoặc viết hoa toàn bộ.",
+};
+
 // All Vietnamese UI text in one place, so it is easy to change.
 export const strings = {
   appName: "Cục Bông Inbound",
@@ -44,6 +59,26 @@ export const strings = {
       lineTotal: "Thành tiền",
       snapshot: "Snapshot",
     },
+    seo: {
+      title: "Nội dung SEO",
+      help: "AI viết tên và mô tả qua kết nối AI; bạn đọc và sửa tại đây trước khi dùng. Trang tự cập nhật khi AI lưu.",
+      copyCommand: "Sao chép lệnh cho AI",
+      copiedCommand: "Đã sao chép",
+      command: (orderId: string) => `Dùng kết nối Cục Bông Inbound, viết tên và mô tả Shopee cho các sản phẩm chưa có nội dung của đơn ${orderId} (prompt write_seo_for_order).`,
+      summary: (done: number, total: number) => `${done}/${total} sản phẩm đã có nội dung`,
+      originalName: "Tên gốc",
+      name: "Tên SEO",
+      description: "Mô tả SEO",
+      shopBlock: "Thông tin shop (tự thêm vào cuối mô tả, không sửa ở đây):",
+      empty: "Chưa có nội dung. Nhờ AI viết, hoặc tự nhập cả tên và mô tả rồi lưu.",
+      save: "Lưu",
+      saving: "Đang lưu...",
+      saved: "Đã lưu.",
+      unsaved: "Chưa lưu",
+      counter: (used: number, max: number) => `${used}/${max}`,
+      warnings: seoWarnings,
+      needBoth: "Sản phẩm chưa có nội dung: nhập cả tên và mô tả.",
+    },
     snapshotFound: "Có",
     snapshotMissing: "Chưa có",
     notFound: "Không tìm thấy đơn này.",
@@ -78,6 +113,38 @@ export const strings = {
       missing: "Chưa thấy tiện ích trả lời. Hãy bật tiện ích Cục Bông Inbound trong Chrome, tải lại trang này rồi tạo mã mới, hoặc dán mã bên dưới vào popup.",
       copy: "Sao chép",
       copied: "Đã sao chép",
+    },
+    seo: {
+      title: "Thông tin SEO của shop",
+      shopInfoBlock: "Khối thông tin shop (đổi trả, lưu ý màu...)",
+      shopInfoHelp: "Hệ thống tự thêm khối này vào cuối mô tả khi hiển thị và xuất Excel. AI không viết khối này và nó được tính vào giới hạn 3.000 ký tự.",
+      priorityKeywords: "Từ khóa ưu tiên",
+      priorityKeywordsHelp: "Dán các cụm từ người mua thật sự tìm (gợi ý tìm kiếm của Shopee hoặc công cụ từ khóa), ví dụ mỗi dòng một nhóm theo loại hàng. AI sẽ ưu tiên dùng chúng.",
+    },
+    mcp: {
+      title: "Kết nối AI (MCP)",
+      intro: "Cho phép Claude (Claude Code, claude.ai hoặc Claude Desktop) đọc sản phẩm của đơn và lưu tên, mô tả SEO vào hệ thống.",
+      none: "Chưa có mã kết nối AI.",
+      current: (hint: string, createdAt: string, lastUsedAt: string | null) =>
+        `Mã hiện tại: ${hint}, tạo lúc ${createdAt}. ` + (lastUsedAt ? `Dùng gần nhất lúc ${lastUsedAt}.` : "Chưa có lần dùng nào."),
+      create: "Tạo mã kết nối AI",
+      recreate: "Tạo mã mới",
+      revoke: "Thu hồi",
+      confirmRevoke: "Thu hồi mã? Claude đang dùng mã này sẽ không lưu được nội dung nữa.",
+      warnReplace: "Tạo mã mới sẽ vô hiệu mã cũ: phải gỡ và thêm lại kết nối trong app Claude.",
+      shownOnce: "Mã chỉ hiện một lần. Không gửi mã cho người khác: ai có mã đều đọc được sản phẩm và lưu nội dung SEO dưới tên bạn.",
+      urlLabel: "Địa chỉ kết nối",
+      tokenLabel: "Mã (token)",
+      headerLabel: "Giá trị header Authorization (gồm chữ Bearer)",
+      commandLabel: "Lệnh cho Claude Code",
+      copy: "Sao chép",
+      copied: "Đã sao chép",
+      stepsTitle: "Cách thêm vào từng app",
+      steps: {
+        code: "Claude Code: dán lệnh ở trên vào terminal. Sau đó gõ /mcp__cucbong__write_seo_for_order và mã đơn.",
+        web: "claude.ai và Claude Desktop: Cài đặt > Connectors > Thêm connector tùy chỉnh. Nhập địa chỉ kết nối, mở phần Request headers và thêm Authorization = giá trị header ở trên. Connector không sửa được mã: muốn đổi mã, hãy gỡ rồi thêm lại. Dùng prompt từ nút + > Thêm từ Cục Bông.",
+        sleep: "Lần gọi đầu sau lúc máy chủ ngủ có thể chậm hoặc lỗi: mở web này trước hoặc thử lại sau một phút.",
+      },
     },
     lock: {
       title: "Khóa lấy snapshot",
@@ -134,6 +201,11 @@ export const strings = {
     copy: "Sao chép",
     copied: "Đã sao chép",
     close: "Đóng",
+    columns2: { mcp: "Kết nối AI" },
+    mcpActive: "Có mã",
+    mcpNone: "Không",
+    revokeMcp: "Thu hồi mã AI",
+    confirmRevokeMcp: (name: string) => `Thu hồi mã kết nối AI của ${name}? Claude của họ sẽ không lưu được nội dung nữa.`,
   },
   conflict: {
     message: "Người khác vừa sửa đơn này. Các chỗ bạn đang gõ chưa được lưu.",

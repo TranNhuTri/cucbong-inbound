@@ -9,6 +9,8 @@ import { Card, CardBody, CardHeader, CardTitle } from "../components/ui/card";
 import { Field, Input } from "../components/ui/input";
 import { formatDate } from "../format";
 import { strings } from "../strings";
+import { McpConnectionCard } from "./McpConnectionCard";
+import { SeoSettingsCard } from "./SeoSettingsCard";
 
 const text = strings.settings;
 
@@ -210,6 +212,8 @@ export function SettingsPage() {
         </CardBody>
       </Card>
       <ExtensionPairing />
+      <McpConnectionCard />
+      <SeoSettingsCard isManager={isManager} />
       {isManager && <SnapshotLockCard />}
     </div>
   );
