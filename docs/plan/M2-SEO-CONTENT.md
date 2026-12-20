@@ -37,7 +37,7 @@ Staff browser ──────────── web app (read, edit, export E
 | T2 Database | Done 2026-12-16, merged (PR #26): tests first, then tables and repositories; migration `0001` run on Neon by the user; CI green |
 | T3 Guidelines and checks | Merged (PR #27). D11-D13 are the current defaults. Verify Shopee limits in Seller Center. |
 | T4 SEO service (tool logic) | Done 2026-12-18. All 12 service tests and the full local suite passed. |
-| T5 MCP server, token and tools | Not started |
+| T5 MCP server, token and tools | Implemented 2026-12-20 on `feat/m2-t5-mcp-server`; automated checks pass; **manual run from the Claude apps pending** |
 | T6 Web: token page and SEO edit UI | Not started |
 | T7 Excel sheet 3 | Not started |
 | T8 Real-order acceptance and prompt tuning | Not started |
@@ -314,7 +314,14 @@ Vertical slice first: T0-T5 give "an AI client saves SEO name and description fo
 - `mcp/server.ts`: registers the four tools and the prompt from T1 schemas; `routes/mcp.ts` mounts `/mcp` (stateless Streamable HTTP, SDK v2) with MCP-token middleware (Bearer checked before the body is read), per-token rate limit (D10) and no cookie auth (so the CSRF `Origin` rule is not bypassed; document why). `hostHeaderValidation` only on `/mcp`, OAuth metadata off, default `legacy: 'stateless'` (T0 Summary).
 - `routes/mcp-token.ts`: create, info, revoke for the signed-in user; the manager can revoke any user's token.
 - Logging records ids and tool names only, never product text or tokens (SECURITY.md).
-- **Done:** tests with the SDK's in-memory client: no or wrong token = 401; revoked or disabled user = 401; the tool list is exactly the four tools; existing content is not overwritten unless `overwrite`; oversize input rejected; logs contain no token or content. Plus a manual run from the Claude apps found in T0.
+- **Done (automatic part, 2026-12-20, below):** tests with the SDK's in-memory client: no or wrong token = 401; revoked or disabled user = 401; the tool list is exactly the four tools; existing content is not overwritten unless `overwrite`; oversize input rejected; logs contain no token or content. Plus a manual run from the Claude apps found in T0.
+
+- **2026-12-20 (implemented, tests first):** 35 new tests (`mcp/server.test.ts`, `routes/mcp.test.ts`, `routes/mcp-token.test.ts`) failed for the right reason (missing code), then passed without edits to existing tests. Two of my own new tests had wrong assumptions and were corrected (a timestamp format, and a product with no snapshot is not replaced by `saveProducts`); no behaviour test was loosened.
+- **Built:** `mcp/server.ts` (4 tools + prompt `write_seo_for_order`, built per request, results are one JSON text block checked against the T1 output schemas), `mcp/fit-result.ts` (cuts long attribute lists, then products, to stay under 45,000 characters and sets `truncated`), `routes/mcp.ts` (`/mcp` outside `/api`: logging, `hostHeaderValidation` for our host only, MCP bearer auth before the body, per-user rate limit 120 per minute, body read in a stream capped at 1 MiB, `createMcpHandler` stateless with default `legacy: 'stateless'`, no OAuth metadata), `middleware/rate-limit.ts`, `authenticateMcp`, `routes/mcp-token.ts` (`POST/GET/DELETE /api/me/mcp-token`, manager `DELETE /api/users/:id/mcp-token`), `listOrdersForSeo` in the SEO service, `AccountRepository.listUsersWithMcpToken` (the manager's user list now carries `hasMcpToken`; `listUsers` is unchanged because an older test compares its objects exactly). `AppDeps` gained `seo` and an optional `mcpRateLimit`; the test harness gives every person an MCP token. SDK v2: `@modelcontextprotocol/server` 2.5.0 and `@modelcontextprotocol/hono` 2.0.2 (runtime), `@modelcontextprotocol/client` 2.5.0 (tests only). `SECURITY.md` has the new "AI client endpoint" section.
+- **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (67 files, 556 tests) and `pnpm build` passed locally.
+- **Decisions taken here (tell me if you disagree):** the rate limit is per person and in memory (a restart resets it); tool results are text only, not `structuredContent`, so a result is not sent twice; a malformed user id on the manager revoke route gives 404, not 500.
+- **Pending (the user):** the manual run from Claude Code, claude.ai and Claude Desktop against a deployed build (create a token, run the prompt on a real order), including the first call after Render sleeps. The T0 Summary approval and the Seller Center checks are still open.
+- **Next:** T6 (web: token page and SEO edit UI). The D9 chore PR (remove the old AI code) can follow T5.
 
 ### T6. Web: token page and SEO edit UI
 **Summary:** not TDD (UI), typecheck, build and a manual run.

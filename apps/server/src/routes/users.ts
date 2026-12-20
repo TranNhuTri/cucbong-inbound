@@ -11,7 +11,7 @@ export function userRoutes(context: AppContext) {
   const manager = [authenticate({ accounts, now }, ["session"]), requireManager] as const;
 
   return new Hono<AuthEnv>()
-    .get("/users", ...manager, async (c) => c.json(userListResponseSchema.parse({ users: await accounts.listUsers() })))
+    .get("/users", ...manager, async (c) => c.json(userListResponseSchema.parse({ users: await accounts.listUsersWithMcpToken() })))
     .post("/users", ...manager, async (c) => {
       const body = createUserRequestSchema.safeParse(await c.req.json().catch(() => null));
       if (!body.success) return apiError(c, 400, "validation", "Thông tin tài khoản không hợp lệ");

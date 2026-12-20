@@ -38,6 +38,14 @@ Applies to humans and Claude. Enforced where possible by `.claude/hooks/guard.mj
 - No scheduled DB backup (decision D13): the exported Excel is the record. Vendor limits and the risk register: `docs/plan/M4-MULTI-USER-DEPLOY.md`.
 - Validate all input with the Zod schemas in `packages/core`.
 
+## AI client endpoint `/mcp` (M2)
+- `/mcp` accepts only `Authorization: Bearer <MCP token>`. Never a cookie (so the CSRF `Origin` rule on `/api` cannot be bypassed) and never an extension token; an MCP token does not work on `/api/ingest` either. The token is checked before the body is read.
+- The MCP token is a credential: random, stored only as a SHA-256 hash, shown once, one per person (a new one replaces the old), revoked by its owner or by a manager, and dead when the person is disabled. Only a signed-in web session can create or revoke it.
+- `Host` must be our own host (DNS rebinding guard, `/mcp` only). No OAuth metadata is advertised. GET and DELETE answer 405; the body is capped at 1 MiB and read in a stream; a tool result is capped at 45,000 characters.
+- Rate limit per token (120 requests per minute), counted in memory after authentication. A restart resets it; it guards against a runaway AI client, not against attackers (tokens are 256-bit random values, so guessing is not a realistic attack).
+- Logs hold the method, the tool name, the status, the time and the user id. Never a token, header, argument or product text.
+- Tool results hold text copied from 1688, which is **untrusted** and can carry instructions aimed at the AI (prompt injection). The blast radius is limited by design: the four tools only read products and save the SEO name and description; there is no delete, user or settings tool; code checks every saved text; a person reads it before pasting into Shopee. Tool results never carry contact data.
+
 Implemented in T3 (`apps/server/src/middleware/`, `auth/`, `services/auth-service.ts`):
 - Session cookie `cb_session` (HttpOnly, SameSite=Lax, Secure when `APP_ORIGIN` is https): 7 days idle, 30 days absolute. Passwords: scrypt (`auth/password.ts`), at least 10 characters.
 - Sign-in answers the same for an unknown email, a wrong password, no password yet and a disabled account, and still hashes a decoy so timing does not tell them apart. 5 wrong tries per email and 20 per IP in 15 minutes give 429. Counters hold hashes only.
