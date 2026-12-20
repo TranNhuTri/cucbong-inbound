@@ -12,9 +12,11 @@ import { Table, Td, Th, Tr } from "../components/ui/table";
 import { formatDate, formatYuan } from "../format";
 import { createSaveQueue, type Inputs } from "../orders/save-queue";
 import { strings } from "../strings";
+import { SeoSection } from "./SeoSection";
 
 const text = strings.detail;
 const AUTOSAVE_DELAY_MS = 500;
+const SEO_REFRESH_MS = 5000;
 
 function Warning({ children }: { children: React.ReactNode }) {
   return (
@@ -200,7 +202,8 @@ function LinesTable({ detail }: { detail: OrderDetailResponse }) {
 }
 
 export function OrderDetailPage({ orderId, onBack }: { orderId: string; onBack: () => void }) {
-  const order = useQuery({ queryKey: ["order", orderId], queryFn: () => api.getOrder(orderId) });
+  // Refreshed every few seconds (only while the tab is visible) so content the AI saves shows up by itself.
+  const order = useQuery({ queryKey: ["order", orderId], queryFn: () => api.getOrder(orderId), refetchInterval: SEO_REFRESH_MS });
   const flushInputs = useRef<() => Promise<void>>(async () => {});
   const [exporting, setExporting] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -269,6 +272,7 @@ export function OrderDetailPage({ orderId, onBack }: { orderId: string; onBack: 
       <Card>
         <LinesTable detail={detail} />
       </Card>
+      <SeoSection detail={detail} />
     </div>
   );
 }

@@ -1,6 +1,6 @@
-import type { InviteLinkResponse, Role, User } from "@cucbong/core";
+import type { InviteLinkResponse, Role, UserListResponse } from "@cucbong/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Link2, Link2Off, UserPlus, X } from "lucide-react";
+import { Bot, Check, Copy, Link2, Link2Off, UserPlus, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthGate";
@@ -13,6 +13,7 @@ import { formatDate } from "../format";
 import { strings } from "../strings";
 
 const text = strings.users;
+type UserListItem = UserListResponse["users"][number];
 
 // The link is shown once, in this box. Closing the box is the only way to lose it, so it says so.
 function LinkBox({ link, onClose }: { link: InviteLinkResponse; onClose: () => void }) {
@@ -94,13 +95,14 @@ export function UsersPage() {
   const update = useMutation({ mutationFn: ({ id, ...change }: { id: string; role?: Role; status?: "active" | "disabled" }) => api.updateUser(id, change), onSuccess: refresh });
   const reset = useMutation({ mutationFn: api.resetUserLink, onSuccess: setLink });
   const revoke = useMutation({ mutationFn: api.revokeUserLink });
+  const revokeMcp = useMutation({ mutationFn: api.revokeUserMcpToken, onSuccess: refresh });
 
   if (users.isPending) return <p>{strings.loading}</p>;
   if (users.isError) return <p className="text-danger">{strings.error(users.error.message)}</p>;
 
-  const failure = update.error ?? reset.error ?? revoke.error;
+  const failure = update.error ?? reset.error ?? revoke.error ?? revokeMcp.error;
   const { columns } = text;
-  const row = (person: User) => {
+  const row = (person: UserListItem) => {
     const itsMe = person.id === me.id;
     return (
       <Tr key={person.id}>
@@ -113,6 +115,17 @@ export function UsersPage() {
           <Badge tone={person.status === "active" ? "success" : "neutral"}>{person.status === "active" ? text.active : text.disabled}</Badge>
         </Td>
         <Td>{person.lastSignInAt ? formatDate(person.lastSignInAt) : text.never}</Td>
+        <Td>
+          <div className="flex items-center gap-1">
+            <Badge tone={person.hasMcpToken ? "success" : "neutral"}>{person.hasMcpToken ? text.mcpActive : text.mcpNone}</Badge>
+            {person.hasMcpToken && (
+              <Button variant="danger" size="sm" onClick={() => window.confirm(text.confirmRevokeMcp(person.displayName)) && revokeMcp.mutate(person.id)}>
+                <Bot />
+                {text.revokeMcp}
+              </Button>
+            )}
+          </div>
+        </Td>
         <Td>
           <div className="flex flex-wrap justify-end gap-1">
             {!itsMe && (
@@ -165,6 +178,7 @@ export function UsersPage() {
               <Th>{columns.role}</Th>
               <Th>{columns.status}</Th>
               <Th>{columns.lastSignIn}</Th>
+              <Th>{text.columns2.mcp}</Th>
               <Th />
             </tr>
           </thead>

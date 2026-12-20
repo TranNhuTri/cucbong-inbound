@@ -2,9 +2,12 @@ import {
   extensionTokenCreatedSchema,
   extensionTokenInfoSchema,
   inviteLinkResponseSchema,
+  mcpTokenCreatedSchema,
+  mcpTokenInfoSchema,
   orderDetailResponseSchema,
   orderListResponseSchema,
   sessionResponseSchema,
+  updateSeoContentResponseSchema,
   settingsResponseSchema,
   snapshotLockSchema,
   userListResponseSchema,
@@ -13,11 +16,15 @@ import {
   type ExtensionTokenCreated,
   type ExtensionTokenInfo,
   type InviteLinkResponse,
+  type McpTokenCreated,
+  type McpTokenInfo,
   type OrderDetailResponse,
   type OrderListResponse,
   type SettingsResponse,
   type SnapshotLock,
   type UpdateOrderInputsRequest,
+  type UpdateSeoContentRequest,
+  type UpdateSeoContentResponse,
   type UpdateSettingsRequest,
   type UpdateUserRequest,
   type User,
@@ -97,6 +104,19 @@ export const api = {
   createExtensionToken: (): Promise<ExtensionTokenCreated> => call("/me/extension-token", extensionTokenCreatedSchema, json("POST")),
   revokeExtensionToken: (): Promise<unknown> => call("/me/extension-token", ok, json("DELETE")),
 
+  // The token the staff's AI client (MCP) uses; null when this person has none.
+  getMcpToken: async (): Promise<McpTokenInfo | null> => {
+    try {
+      return await call("/me/mcp-token", mcpTokenInfoSchema);
+    } catch (error) {
+      if (hasCode(error, "not_found")) return null;
+      throw error;
+    }
+  },
+  createMcpToken: (): Promise<McpTokenCreated> => call("/me/mcp-token", mcpTokenCreatedSchema, json("POST")),
+  revokeMcpToken: (): Promise<unknown> => call("/me/mcp-token", ok, json("DELETE")),
+  revokeUserMcpToken: (id: string): Promise<unknown> => call(`${userPath(id)}/mcp-token`, ok, json("DELETE")),
+
   getSnapshotLock: (): Promise<SnapshotLock> => call("/snapshot-lock", snapshotLockSchema),
   forceReleaseSnapshotLock: (): Promise<unknown> => call("/snapshot-lock/force", ok, json("DELETE")),
 
@@ -107,6 +127,8 @@ export const api = {
     call(`/orders/${orderId}`, orderDetailResponseSchema, json("PATCH", { ...inputs, expectedVersion })),
   deleteOrder: (orderId: string): Promise<unknown> => call(`/orders/${orderId}`, z.unknown(), json("DELETE")),
   exportUrl: (orderId: string): string => `/api/orders/${orderId}/export`,
+  updateSeo: (productId: string, change: UpdateSeoContentRequest): Promise<UpdateSeoContentResponse> =>
+    call(`/products/${encodeURIComponent(productId)}/seo`, updateSeoContentResponseSchema, json("PATCH", change)),
   getSettings: (): Promise<SettingsResponse> => call("/settings", settingsResponseSchema),
   updateSettings: (update: UpdateSettingsRequest): Promise<SettingsResponse> => call("/settings", settingsResponseSchema, json("PUT", update)),
 };
