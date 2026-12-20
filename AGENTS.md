@@ -1,9 +1,19 @@
 # Codex instructions
 
-Read `CLAUDE.md` at the repository root before starting each task. Follow its
-shared project rules, including the handoff process. Treat references to Claude
-in security and workflow rules as applying to Codex too. Claude-specific tool
-commands and settings only run in Claude Code.
+Read [CLAUDE.md](CLAUDE.md) before every task. It and the shared documents
+it references are the source of truth for Codex. Apply Claude's security and
+workflow rules to Codex. Claude Code commands and settings stay in Claude Code.
+
+## Start and resume
+
+1. Use the status in `CLAUDE.md` to find the active plan in `docs/plan/`.
+   Read the relevant task, summary, decisions and pending manual checks.
+   For P0, read only the relevant task's Summary in `P0-SPIKE.md`.
+2. Run `git status -sb` before editing and preserve existing work. If records
+   disagree, check the code and Git history. Keep manual checks pending until
+   the user confirms them.
+3. Apply confirmed milestone decisions where they supersede older requirements.
+   Distinguish proposals and completion criteria from decisions and results.
 
 Before implementation, read `docs/README.md`, `docs/product/PRD.md` and these
 files under `docs/engineering/`:
@@ -15,9 +25,21 @@ files under `docs/engineering/`:
 - `GIT-WORKFLOW.md`
 - `PR-TEMPLATE.md` (when opening a pull request)
 
-Read the current milestone's relevant task, summary and decisions. Check
-`git status -sb` before editing. Preserve existing work. If progress records
-disagree, check the code and ask before assuming a manual test passed.
+## Implementation
+
+- Keep capture in the extension and 1688 parsing in `apps/server/src/parsers/1688/`.
+  Define shared types and Zod schemas in `packages/core`. Use English identifiers
+  and Vietnamese UI labels.
+- For M2, follow [the SEO plan](docs/plan/M2-SEO-CONTENT.md) for the MCP
+  workflow. The staff member's AI client writes the SEO name and description.
+  The service needs no AI key. Re-import preserves existing SEO content.
+  AI saves require `overwrite: true` to replace it (D6). There is no approval status.
+- Follow the test review workflow in `TESTING.md`. Write tests first for
+  parsers, Zod schemas and business logic. Never change a test to make it pass.
+  Ask the user if a test appears wrong. Never hand-write 1688 payloads.
+- Start new branches from an up-to-date `main` using `GIT-WORKFLOW.md`.
+  End commit messages with the Co-Authored-By line. Write PR titles and
+  descriptions in English using the project template.
 
 ## Codex safeguards
 
@@ -33,4 +55,11 @@ commands so approval applies only to the operation that needs it.
   hard reset, run git clean or recursively force-delete files.
 - Keep Claude configuration intact. Follow these rules even when hooks are
   unavailable. See `docs/README.md` for hook setup and scope.
-- Record progress in the shared files only. Keep this file free of task status.
+
+## Handoff
+
+When project state changes, update the active task with decisions, tests run
+and results, open issues, pending manual checks and the next step. Refresh
+the status in `CLAUDE.md` when the milestone or next action changes. Keep
+task status out of this file and credentials, personal data and chat
+transcripts out of all handoff records.
