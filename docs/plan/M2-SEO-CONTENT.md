@@ -39,7 +39,7 @@ Staff browser ──────────── web app (read, edit, export E
 | T4 SEO service (tool logic) | Done 2026-12-18. All 12 service tests and the full local suite passed. |
 | T5 MCP server, token and tools | Implemented 2026-12-20 on `feat/m2-t5-mcp-server`; automated checks pass; **manual run from the Claude apps pending** |
 | T6 Web: token page and SEO edit UI | Implemented 2026-12-20 on `feat/m2-t6-web-seo`; automated checks pass; **manual browser check pending** |
-| T7 Excel sheet 3 | Not started |
+| T7 Excel sheet 3 | Implemented 2026-12-20 on `feat/m2-t7-excel-sheet3` as two columns of the "Raw" sheet (user decision); automated checks pass; **opening the file in Excel pending** |
 | T8 Real-order acceptance and prompt tuning | Not started |
 
 ## Research update (2026-12-16): what the latest MCP docs change
@@ -343,6 +343,14 @@ Vertical slice first: T0-T5 give "an AI client saves SEO name and description fo
 - A product without content is still a row, with empty SEO cells highlighted, so the file is never silently missing products.
 - Tests extend `workbook-builder.test.ts`: one row per distinct product, with and without content, empty state.
 - **Done:** workbook tests green; opened in Excel by the user.
+
+- **2026-12-20 (implemented on `feat/m2-t7-excel-sheet3`):**
+  - **Decision (user, 2026-12-20):** the workbook has two sheets now ("Đơn" and "Raw"; the `SHEET.seo` placeholder named above no longer exists), so SEO does **not** get a third sheet. The two columns "Tên SEO" and "Mô tả SEO" are added at the end of the item table of the "Raw" sheet. PRD lines for the export and for "goods arrive" were updated to match.
+  - **Built:** SEO content goes on the **first line of each product** (a product with several variants has several lines; the later lines stay empty so a copy to Shopee does not duplicate it). The description is shown with the shop info block appended (`appendShopInfo`, not repeated when the text already holds it). A product without content keeps its row, with the two SEO cells filled with a light colour. The columns wrap text; the description column is 70 wide. The export route now reads the order with its SEO content and passes the shop info block.
+  - **Tests, written first (6 of the new cases failed before the code):** `excel/workbook-builder.test.ts` has a new "SEO columns on the order sheet" group (first line only, later lines empty, shop info block appended once, empty highlighted cell for a product without content, all highlighted when the order has none, wrap and width) and `routes/seo.test.ts` checks the real export route. **One existing test was changed with the user's approval:** "has no cost, SEO or parameter columns" now expects the 11 item columns plus the two SEO columns, because that exact-list assertion forbade the feature itself; its title was changed to match. No other test was touched.
+  - **Verification:** `pnpm lint`, `pnpm typecheck` and `pnpm build` pass; `pnpm test` 68 files, 570 tests. In the full run the old sign-in rate-limit test timed out at 5 s (flaky, passes alone, unrelated).
+  - **Pending (the user):** open the exported file in Excel and in Google Sheets and check the SEO columns and the highlighted cells (row height of the sheet is fixed at 21px by design, so the full text is in the cell but not fully visible).
+  - **Next:** T8 (real-order acceptance and prompt tuning) with the staff.
 
 ### T8. Real-order acceptance and prompt tuning
 **Summary:** same as M1's T12; this is where the guideline wording is decided, with the AI clients the staff really use.

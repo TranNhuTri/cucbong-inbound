@@ -1,4 +1,4 @@
-import { orderDetailResponseSchema, type OrderPriceItem } from "@cucbong/core";
+import { orderDetailResponseSchema, type OrderDetailResponse, type OrderPriceItem } from "@cucbong/core";
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { loadOrderBody } from "../../test/helpers/fixtures";
@@ -20,8 +20,11 @@ const priceSummary: OrderPriceItem[] = [
   { key: "shopPromotion", amountFen: 100 },
 ];
 
-async function load() {
-  const buffer = await buildOrderWorkbook(detail, { trackingNumbers: ["YT1", "YT2"], priceSummary, exchangeRate: 4000, profitMargin: 0.3, productUrl: (id) => `https://p.test/${id}` });
+async function load(extra: { seo?: OrderDetailResponse["seo"]; shopInfoBlock?: string } = {}) {
+  const buffer = await buildOrderWorkbook(
+    { ...detail, ...(extra.seo ? { seo: extra.seo } : {}) },
+    { trackingNumbers: ["YT1", "YT2"], priceSummary, exchangeRate: 4000, profitMargin: 0.3, productUrl: (id) => `https://p.test/${id}`, ...(extra.shopInfoBlock ? { shopInfoBlock: extra.shopInfoBlock } : {}) },
+  );
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer);
   return workbook;
@@ -91,10 +94,10 @@ describe("buildOrderWorkbook", () => {
     for (let row = 1; row <= sheet.rowCount; row++) expect(sheet.getRow(row).height).toBe(15.75);
   });
 
-  it("has no cost, SEO or parameter columns", async () => {
+  it("has the item columns and the two SEO columns, but no cost or parameter columns", async () => {
     const sheet = (await load()).getWorksheet(SHEET.order)!;
     const headers = sheet.getRow(7).values as unknown[];
-    expect(headers.filter(Boolean)).toEqual(["Ảnh", "Tên gốc", "Tên (VI)", "Phân loại gốc", "Phân loại (VI)", "Đơn giá (CNY)", "Số lượng", "Thành tiền (CNY)", "Link sản phẩm", "Link ảnh", "Thông tin thô"]);
+    expect(headers.filter(Boolean)).toEqual(["Ảnh", "Tên gốc", "Tên (VI)", "Phân loại gốc", "Phân loại (VI)", "Đơn giá (CNY)", "Số lượng", "Thành tiền (CNY)", "Link sản phẩm", "Link ảnh", "Thông tin thô", "Tên SEO", "Mô tả SEO"]);
   });
 
   it("translates the name and variant with GOOGLETRANSLATE formulas", async () => {
@@ -122,6 +125,65 @@ describe("buildOrderWorkbook", () => {
       const row = FIRST_ITEM_ROW + index;
       expect((sheet.getCell(`A${row}`).value as ExcelJS.CellFormulaValue).formula).toBe(`IMAGE(J${row})`);
     }
+  });
+
+  describe("SEO columns on the order sheet", () => {
+    // SEO content belongs to a product, and a product can have several lines: it is written on the product's first line only.
+    const firstLineOf = new Map<string, number>();
+    for (const [index, line] of order.lines.entries()) if (!firstLineOf.has(line.productId)) firstLineOf.set(line.productId, index);
+    const productIds = [...firstLineOf.keys()];
+    const withContent = productIds[0]!;
+    const without = productIds[1]!;
+    const rowOf = (productId: string) => FIRST_ITEM_ROW + firstLineOf.get(productId)!;
+    const content = { productId: withContent, name: "Kẹp tóc càng cua màu hồng dễ thương", description: "Kẹp tóc màu hồng. #keptoc #cangcua #phukien", updatedAt: "2026-12-20T08:00:00Z", warnings: [] };
+    const empty = (cell: ExcelJS.Cell) => cell.value === null || cell.value === "";
+    const filled = (cell: ExcelJS.Cell) => (cell.fill as ExcelJS.FillPattern | undefined)?.pattern === "solid";
+
+    it("writes the name and description on the product's first line", async () => {
+      const sheet = (await load({ seo: { [withContent]: content } })).getWorksheet(SHEET.order)!;
+      expect(sheet.getCell(`L${rowOf(withContent)}`).value).toBe(content.name);
+      expect(sheet.getCell(`M${rowOf(withContent)}`).value).toBe(content.description);
+    });
+
+    it("leaves the later lines of the same product empty, so a copy-paste never duplicates it", async () => {
+      const sheet = (await load({ seo: { [withContent]: content } })).getWorksheet(SHEET.order)!;
+      const others = order.lines.flatMap((line, index) => (line.productId === withContent && index !== firstLineOf.get(withContent) ? [FIRST_ITEM_ROW + index] : []));
+      for (const row of others) {
+        expect(empty(sheet.getCell(`L${row}`))).toBe(true);
+        expect(empty(sheet.getCell(`M${row}`))).toBe(true);
+        expect(filled(sheet.getCell(`L${row}`))).toBe(false);
+      }
+    });
+
+    it("appends the shop info block to the description, and does not repeat it when the text already has it", async () => {
+      const block = "ĐỔI TRẢ TRONG 7 NGÀY";
+      const sheet = (await load({ seo: { [withContent]: content }, shopInfoBlock: block })).getWorksheet(SHEET.order)!;
+      expect(sheet.getCell(`M${rowOf(withContent)}`).value).toBe(`${content.description}\n\n${block}`);
+      const copied = { ...content, description: `${content.description}\n${block}` };
+      const again = (await load({ seo: { [withContent]: copied }, shopInfoBlock: block })).getWorksheet(SHEET.order)!;
+      expect(again.getCell(`M${rowOf(withContent)}`).value).toBe(copied.description);
+    });
+
+    it("keeps a product without content as a row, with the empty SEO cells highlighted", async () => {
+      const sheet = (await load({ seo: { [withContent]: content } })).getWorksheet(SHEET.order)!;
+      const row = rowOf(without);
+      expect(sheet.getCell(`B${row}`).value).toBe(order.lines[firstLineOf.get(without)!]!.name);
+      expect(empty(sheet.getCell(`L${row}`))).toBe(true);
+      expect(filled(sheet.getCell(`L${row}`))).toBe(true);
+      expect(filled(sheet.getCell(`M${row}`))).toBe(true);
+      expect(filled(sheet.getCell(`L${rowOf(withContent)}`))).toBe(false);
+    });
+
+    it("highlights every product when the order has no SEO content at all", async () => {
+      const sheet = (await load()).getWorksheet(SHEET.order)!;
+      for (const productId of productIds) expect(filled(sheet.getCell(`M${rowOf(productId)}`))).toBe(true);
+    });
+
+    it("wraps the text and makes the description column wide", async () => {
+      const sheet = (await load({ seo: { [withContent]: content } })).getWorksheet(SHEET.order)!;
+      expect(sheet.getCell(`M${rowOf(withContent)}`).alignment?.wrapText).toBe(true);
+      expect(sheet.getColumn("M").width).toBeGreaterThanOrEqual(60);
+    });
   });
 
   describe("pricing sheet", () => {
