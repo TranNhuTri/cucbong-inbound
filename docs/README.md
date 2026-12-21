@@ -14,6 +14,7 @@
 | `plan/` | `M1-ORDER-TO-EXCEL.md` | Detailed M1 tasks T1–T12 and their state |
 | `plan/` | [M2-SEO-CONTENT.md](plan/M2-SEO-CONTENT.md) | SEO through MCP, tasks T0–T8, decisions and proposals D1–D13 |
 | `plan/` | [M2-T8-GUIDE.md](plan/M2-T8-GUIDE.md) | Vietnamese runbook for the M2 real-order acceptance (T8) |
+| `plan/` | [UI-PRODUCT-LIST.md](plan/UI-PRODUCT-LIST.md) | Plan: product list on the order page and a product detail page for SEO edits |
 | `plan/` | `M4-MULTI-USER-DEPLOY.md` | Shared workspace, extension pairing and deployment tasks |
 
 Rule of thumb: `product/` says what and why, `engineering/` says how and what is forbidden, `plan/` says in what order.
