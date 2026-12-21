@@ -39,8 +39,8 @@ Staff browser ──────────── web app (read, edit, export E
 | T4 SEO service (tool logic) | Done 2026-12-18. All 12 service tests and the full local suite passed. |
 | T5 MCP server, token and tools | Implemented 2026-12-20 on `feat/m2-t5-mcp-server`; automated checks pass; **manual run from the Claude apps pending** |
 | T6 Web: token page and SEO edit UI | Implemented 2026-12-20 on `feat/m2-t6-web-seo`; automated checks pass; **manual browser check pending** |
-| T7 Excel sheet 3 | Implemented 2026-12-20 on `feat/m2-t7-excel-sheet3` as two columns of the "Raw" sheet (user decision); automated checks pass; **opening the file in Excel pending** |
-| T8 Real-order acceptance and prompt tuning | Not started |
+| T7 Excel sheet 3 | **Done (2026-12-20)**: two columns of the "Raw" sheet (user decision); PR #32; automated checks pass; the user asked to mark it done |
+| T8 Real-order acceptance and prompt tuning | Run by the user on 2026-12-21, result "quite good"; details still to record (see T8 section); guide in `M2-T8-GUIDE.md` |
 
 ## Research update (2026-12-16): what the latest MCP docs change
 Sources were read on 2026-12-16 (links at the end). Items marked **[unverified]** come from a summary or a search snippet, not from the page text; T0 must confirm them.
@@ -349,14 +349,21 @@ Vertical slice first: T0-T5 give "an AI client saves SEO name and description fo
   - **Built:** SEO content goes on the **first line of each product** (a product with several variants has several lines; the later lines stay empty so a copy to Shopee does not duplicate it). The description is shown with the shop info block appended (`appendShopInfo`, not repeated when the text already holds it). A product without content keeps its row, with the two SEO cells filled with a light colour. The columns wrap text; the description column is 70 wide. The export route now reads the order with its SEO content and passes the shop info block.
   - **Tests, written first (6 of the new cases failed before the code):** `excel/workbook-builder.test.ts` has a new "SEO columns on the order sheet" group (first line only, later lines empty, shop info block appended once, empty highlighted cell for a product without content, all highlighted when the order has none, wrap and width) and `routes/seo.test.ts` checks the real export route. **One existing test was changed with the user's approval:** "has no cost, SEO or parameter columns" now expects the 11 item columns plus the two SEO columns, because that exact-list assertion forbade the feature itself; its title was changed to match. No other test was touched.
   - **Verification:** `pnpm lint`, `pnpm typecheck` and `pnpm build` pass; `pnpm test` 68 files, 570 tests. In the full run the old sign-in rate-limit test timed out at 5 s (flaky, passes alone, unrelated).
-  - **Pending (the user):** open the exported file in Excel and in Google Sheets and check the SEO columns and the highlighted cells (row height of the sheet is fixed at 21px by design, so the full text is in the cell but not fully visible).
-  - **Next:** T8 (real-order acceptance and prompt tuning) with the staff.
+  - **Accepted:** the user asked on 2026-12-20 to mark T7 done. Opening the file in Excel and Google Sheets is part of the T8 guide (section 5), where the SEO columns are checked on a real order. The row height of the sheet is fixed at 21px by design, so the full text is in the cell but not fully visible.
+  - **Next:** T8 (real-order acceptance and prompt tuning) with the staff; follow `M2-T8-GUIDE.md`.
 
 ### T8. Real-order acceptance and prompt tuning
+**Guide:** the runbook for the staff (setup, run, quality checklist, protection and permission checks, Excel check, report template, keyword comparison) is `M2-T8-GUIDE.md`.
+
 **Summary:** same as M1's T12; this is where the guideline wording is decided, with the AI clients the staff really use.
 - Two or three staff set up a token, run the command on a real order (ideally the 50-product one), read the output, and report what is wrong (tone, invented specs, thin descriptions, name structure, a client that loses context on 50 products). Claude adjusts the guideline constants; each adjustment is a small commit.
 - Check: no invented specs, no Chinese left, names within the limit, how many calls and how long a 50-product order takes (record in docs). Fill the priority keywords (D12) from Shopee search suggestions and compare the result with and without them. Check against Seller Center: name min and max, description min and max, hashtag support, special characters in the name (Research update 2, items marked "verify"). The AI cannot know real search volume, only apply SEO rules.
 - **Done when:** all products of a real order have name and description and sheet 3 is correct in Excel. Then mark M2 done in `PLAN.md` and `CLAUDE.md`.
+
+**State (2026-12-21):** the user ran the T8 acceptance following the guide and reported the result is quite good. No guideline change was requested.
+- **Not recorded yet (the user did not give numbers):** number of calls and time for a 50-product order, the with/without priority keywords comparison, the Seller Center limit checks, and which AI clients were tried. Add them here when known.
+- **Pending the user's confirmation:** that M2 is fully accepted. Until then M2 is not marked done in `PLAN.md`; the T5 manual run from the Claude apps and the T6 browser check are covered by this run only if the user says so.
+- **Next:** the user confirms acceptance (and any numbers); then mark M2 done in `PLAN.md` and `CLAUDE.md`. Open follow-ups: wake-up measurements, branch protection on `main`, vendor terms/D14.
 
 ## Security notes (add to `SECURITY.md` in T5)
 - The MCP token is a credential: hashed at rest, shown once, revocable, never logged, not sent anywhere except `/mcp`.
